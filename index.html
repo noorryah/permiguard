@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PermiGuard — Android Permission Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>/* pick theme before paint: saved choice, else the viewer's theme, else the system */
+(function(){var m=null;try{m=localStorage.getItem('pg-mode')}catch(e){}var r=document.documentElement;var v=r.getAttribute('data-theme');
+if(!m)m=v==='light'||v==='dark'?v:(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');r.setAttribute('data-mode',m);
+var l=null;try{l=localStorage.getItem('pg-lang')}catch(e){}if(l==='ar'){r.lang='ar';r.dir='rtl'}})();</script>
+<style>
+/* VOICE: calm, confident security product. Plain words, one job per screen.
+   IDEA: a phone's permission sheet — each permission is a row with a green "needed" or red "not needed" verdict.
+   PICTURE: a phone card on the home page showing that verdict; on results, a large score ring.
+   COLOUR and TYPE: deep navy night / clean white day, one blue accent, risk colours only for risk; IBM Plex Sans + Plex Sans Arabic + Plex Mono.
+   LAYOUT: one centred column per page, generous space, details hidden until asked for. */
+:root{--bg:#0a1017;--pn:#111b26;--pn2:#0c141d;--ln:#1f2d3c;--ink:#e8eef4;--ink2:#c3d0dc;--mu:#8da0b3;--bl:#4ea8ff;--blk:#04121f;--bls:rgba(78,168,255,.14);--lo:#3ddc97;--me:#f5c04a;--hi:#ff8a4c;--cr:#ff4d6d;--vi:#b48cff;--sh:0 1px 0 rgba(255,255,255,.03),0 12px 32px rgba(0,0,0,.25);--hero:radial-gradient(90% 120% at 100% 0%,#14304f 0%,transparent 60%),radial-gradient(70% 90% at 0% 100%,#0f2a24 0%,transparent 60%)}
+:root[data-mode=light]{--bg:#f3f6fa;--pn:#ffffff;--pn2:#f1f5f9;--ln:#dde5ee;--ink:#0d1b29;--ink2:#2c3d4f;--mu:#5c6d7f;--bl:#1d6fd8;--blk:#ffffff;--bls:rgba(29,111,216,.1);--lo:#0f9a68;--me:#a87300;--hi:#cc5216;--cr:#d3214a;--vi:#7a4fd6;--sh:0 1px 2px rgba(13,27,41,.06),0 10px 28px rgba(13,27,41,.07);--hero:radial-gradient(90% 120% at 100% 0%,#dceafe 0%,transparent 60%),radial-gradient(70% 90% at 0% 100%,#dcf5ec 0%,transparent 60%)}
+:root{color-scheme:dark}:root[data-mode=light]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+:lang(ar) body{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif;line-height:1.75}
+h1,h2,h3,h4{margin:0;line-height:1.2;text-wrap:balance}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;unicode-bidi:isolate;direction:ltr}
+a{color:var(--bl)}button,input,select,textarea{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border-radius:10px;border:1px solid var(--bl);background:var(--bl);color:var(--blk);font-weight:600;cursor:pointer;text-decoration:none;font-size:15.5px}
+.btn.big{min-height:54px;padding:0 28px;font-size:17px;border-radius:12px}.btn.gh{background:transparent;color:var(--ink);border-color:var(--ln)}.btn.gh:hover{border-color:var(--bl)}.btn:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--bl);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 max(4vw,16px)}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:18px;padding:clamp(18px,2.6vw,28px);box-shadow:var(--sh)}
+.mu{color:var(--mu)}.sm{font-size:14px}
+.chip{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;white-space:nowrap;border:1px solid;line-height:1.6}
+.Low{color:var(--lo);border-color:color-mix(in srgb,var(--lo) 40%,transparent);background:color-mix(in srgb,var(--lo) 11%,transparent)}
+.Medium{color:var(--me);border-color:color-mix(in srgb,var(--me) 40%,transparent);background:color-mix(in srgb,var(--me) 11%,transparent)}
+.High{color:var(--hi);border-color:color-mix(in srgb,var(--hi) 40%,transparent);background:color-mix(in srgb,var(--hi) 11%,transparent)}
+.Critical{color:var(--cr);border-color:color-mix(in srgb,var(--cr) 45%,transparent);background:color-mix(in srgb,var(--cr) 12%,transparent)}
+.ai{font-size:12px;font-weight:600;color:var(--vi);border:1px solid color-mix(in srgb,var(--vi) 45%,transparent);background:color-mix(in srgb,var(--vi) 10%,transparent);border-radius:6px;padding:0 6px;margin-inline-start:6px;white-space:nowrap}
+.note{border-inline-start:3px solid var(--me);background:color-mix(in srgb,var(--me) 8%,var(--pn));padding:12px 16px;border-radius:10px;font-size:14.5px;color:var(--ink2)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}th,td{padding:10px 12px;border-bottom:1px solid var(--ln);text-align:start;vertical-align:top}th{font-size:13px;color:var(--mu);font-weight:600}
+.scroll{overflow-x:auto}
+@media(max-width:640px){.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--ln)}.stack td{border:0;padding:3px 0;padding-inline-start:8em;display:flow-root}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mu);font-size:13px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--ln)}
+header .wrap{display:flex;align-items:center;gap:10px 20px;min-height:64px;flex-wrap:wrap;padding-block:8px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-weight:700;font-size:19px;margin-inline-end:auto}.logo small{display:block;font-weight:400;font-size:12.5px;color:var(--mu);line-height:1.2}
+nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}nav a{flex:none;white-space:nowrap;min-height:40px;display:flex;align-items:center;padding:0 12px;border-radius:8px;color:var(--mu);text-decoration:none;font-weight:500;font-size:15px}
+nav a:hover{color:var(--ink)}nav a[aria-current=page]{color:var(--ink);background:var(--bls)}
+.tools{display:flex;gap:6px}.tbtn{min-height:40px;min-width:40px;padding:0 12px;border-radius:8px;border:1px solid var(--ln);background:var(--pn);cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:600;font-size:14px}
+@media(max-width:760px){nav{order:3;width:100%}}
+</style>
+<header><div class="wrap">
+ <a class="logo" href="#home"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 2.5l12 4.6v8.4c0 7.7-5.1 13.4-12 15.6C10.1 28.9 5 23.2 5 15.5V7.1z" fill="var(--bls)" stroke="var(--bl)" stroke-width="2"/><path d="M11.5 17l3.8 3.8 7.4-7.6" fill="none" stroke="var(--lo)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>PermiGuard<small data-i18n="tag"></small></span></a>
+ <nav aria-label="Main"><a href="#home" data-v="home" data-i18n="nav_home"></a><a href="#new" data-v="new" data-i18n="nav_new"></a><a href="#results" data-v="results" data-i18n="nav_res"></a><a href="#eval" data-v="eval" data-i18n="nav_eval"></a><a href="#about" data-v="about" data-i18n="nav_about"></a></nav>
+ <div class="tools"><button class="tbtn" id="langBtn" type="button" data-i18n="lang_btn"></button><button class="tbtn" id="modeBtn" type="button"><svg id="modeIc" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"></svg></button></div>
+</div></header>
+
+<main>
+<!-- ================= HOME ================= -->
+<style>
+.hero{background:var(--hero);border-bottom:1px solid var(--ln)}
+.heroIn{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(24px,5vw,64px);align-items:center;padding-block:clamp(36px,6vw,80px)}
+@media(max-width:860px){.heroIn{grid-template-columns:minmax(0,1fr)}}
+.badge{display:inline-block;font-size:13.5px;font-weight:600;color:var(--bl);background:var(--bls);border-radius:999px;padding:4px 12px}
+.hero h1{font-size:clamp(34px,5vw,54px);font-weight:700;letter-spacing:-.01em;margin-top:16px}
+:lang(ar) .hero h1{letter-spacing:0;line-height:1.3}
+.hero p{font-size:clamp(17px,1.6vw,19px);color:var(--ink2);max-width:52ch;margin:16px 0 26px}
+.ctas{display:flex;gap:12px;flex-wrap:wrap}
+.phone{justify-self:center;width:min(330px,100%);background:var(--pn);border:1px solid var(--ln);border-radius:34px;padding:16px;box-shadow:0 24px 60px rgba(0,0,0,.28)}
+.phone .scr{border-radius:22px;background:var(--pn2);padding:18px 16px 20px;border:1px solid var(--ln)}
+.phone .top{display:flex;align-items:center;gap:10px;margin-bottom:14px}.phone .ic{width:40px;height:40px;border-radius:11px;background:var(--bls);display:grid;place-items:center;font-weight:700;color:var(--bl);font-size:20px}
+.prow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border-radius:12px;background:var(--pn);border:1px solid var(--ln);margin-top:8px;font-size:14.5px}
+.prow b{font-weight:600}.tick{font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:999px}.tick.ok{color:var(--lo);background:color-mix(in srgb,var(--lo) 13%,transparent)}.tick.no{color:var(--cr);background:color-mix(in srgb,var(--cr) 13%,transparent)}
+.phone .sc{display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--cr) 10%,var(--pn));border:1px solid color-mix(in srgb,var(--cr) 35%,transparent)}
+.phone .sc b{font-size:26px;color:var(--cr)}
+.sec{padding-block:clamp(36px,5vw,64px)}.sec h2{font-size:clamp(24px,2.6vw,30px);text-align:center}
+.steps3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:28px}@media(max-width:760px){.steps3{grid-template-columns:minmax(0,1fr)}}
+.st{padding:24px}.st .n{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--bls);color:var(--bl);font-weight:700;font-size:19px;margin-bottom:14px}.st h3{font-size:18px}.st p{margin:6px 0 0;color:var(--mu)}
+.exs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:24px}
+.ex{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:start;padding:16px;border-radius:14px;border:1px solid var(--ln);background:var(--pn);cursor:pointer;min-height:110px}
+.ex:hover{border-color:var(--bl);transform:translateY(-2px)}.ex{transition:transform .15s,border-color .15s}.ex b{font-size:16px}.ex span{color:var(--mu);font-size:14px;flex:1}.ex i{font-style:normal;color:var(--bl);font-weight:600;font-size:14px}
+.lastC{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:24px}
+</style>
+<section class="view" id="v-home">
+ <div class="hero"><div class="wrap heroIn">
+  <div><span class="badge" data-i18n="h_badge"></span><h1 data-i18n="h_title"></h1><p data-i18n="h_sub"></p>
+   <div class="ctas"><a class="btn big" href="#new"><span data-i18n="h_cta"></span><span aria-hidden="true" class="arr">→</span></a><button class="btn big gh" id="demoBtn" type="button" data-i18n="h_demo"></button></div></div>
+  <div class="phone" aria-hidden="true"><div class="scr">
+   <div class="top"><div class="ic">÷</div><div><b data-i18n="mock_t"></b><div class="mu sm mono">com.example.calc</div></div></div>
+   <div class="prow"><b class="mono">INTERNET</b><span class="tick ok" data-i18n="mock_need"></span></div>
+   <div class="prow"><b class="mono">VIBRATE</b><span class="tick ok" data-i18n="mock_need"></span></div>
+   <div class="prow"><b class="mono">RECORD_AUDIO</b><span class="tick no" data-i18n="mock_not"></span></div>
+   <div class="prow"><b class="mono">READ_CONTACTS</b><span class="tick no" data-i18n="mock_not"></span></div>
+   <div class="sc"><span class="Critical chip" id="mockLvl"></span><b>91</b></div>
+  </div></div>
+ </div></div>
+ <div class="wrap sec">
+  <h2 data-i18n="how_t"></h2>
+  <div class="steps3"><div class="card st"><div class="n">1</div><h3 data-i18n="s1_t"></h3><p data-i18n="s1_d"></p></div><div class="card st"><div class="n">2</div><h3 data-i18n="s2_t"></h3><p data-i18n="s2_d"></p></div><div class="card st"><div class="n">3</div><h3 data-i18n="s3_t"></h3><p data-i18n="s3_d"></p></div></div>
+  <h2 style="margin-top:56px" data-i18n="ex_t"></h2>
+  <div class="exs" id="samples"></div>
+  <div id="lastbox"></div>
+  <p class="mu sm" style="text-align:center;margin-top:32px" data-i18n="lim_short"></p>
+ </div>
+</section>
+
+<!-- ================= CHECK AN APP ================= -->
+<style>
+.formW{max-width:780px;margin:0 auto;padding-block:clamp(28px,4vw,48px)}
+.formW>h1{font-size:clamp(28px,3.2vw,36px)}
+.quick{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 24px}.quick button{min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--ln);background:var(--pn);cursor:pointer;font-size:14.5px}.quick button:hover{border-color:var(--bl)}
+.stepC{margin-top:16px}.stepH{display:flex;align-items:center;gap:12px;font-size:19px;margin-bottom:16px}.stepH span{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--bl);color:var(--blk);font-size:15px;font-weight:700}
+.fg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}@media(max-width:600px){.fg{grid-template-columns:minmax(0,1fr)}}
+label.f{display:grid;gap:6px;font-size:14.5px;font-weight:500}
+input[type=text],select,textarea{width:100%;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:11px 13px;min-height:48px;font-size:16px}
+input:focus,select:focus,textarea:focus{border-color:var(--bl);outline:none;box-shadow:0 0 0 3px var(--bls)}
+textarea{resize:vertical;line-height:1.5}.help{font-size:13.5px;color:var(--mu);font-weight:400}
+.seg{display:inline-flex;padding:4px;border-radius:12px;background:var(--pn2);border:1px solid var(--ln);gap:4px;margin-bottom:12px}.seg button{min-height:40px;padding:0 16px;border-radius:9px;border:0;background:transparent;cursor:pointer;font-weight:600;color:var(--mu)}.seg button[aria-pressed=true]{background:var(--pn);color:var(--ink);box-shadow:var(--sh)}
+.drop{display:grid;place-items:center;text-align:center;gap:6px;padding:34px 16px;border:2px dashed var(--ln);border-radius:14px;background:var(--pn2);cursor:pointer}.drop:hover,.drop.over{border-color:var(--bl);background:var(--bls)}
+.drop svg{color:var(--bl)}.drop b{font-size:16.5px}
+textarea.xml{font-family:"IBM Plex Mono",monospace;font-size:13.5px;min-height:220px;direction:ltr;text-align:left}
+.found{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:600;font-size:15px}.found.ok{color:var(--lo)}.found.no{color:var(--mu)}.found.bad{color:var(--cr)}
+.opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}@media(max-width:600px){.opts{grid-template-columns:minmax(0,1fr)}}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:16px;border:1.5px solid var(--ln);border-radius:14px;cursor:pointer;background:var(--pn2)}.opt input{margin-top:4px;width:19px;height:19px;accent-color:var(--bl)}
+.opt:has(input:checked){border-color:var(--bl);background:var(--bls)}.opt:has(input:disabled){opacity:.55;cursor:not-allowed}.opt b{display:block;font-size:16px}.opt span{font-size:14px;color:var(--mu)}
+.goRow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:22px}
+.err{color:var(--cr);font-weight:500;min-height:1.6em;margin-top:10px}
+.spin{width:18px;height:18px;border:2.5px solid currentColor;border-top-color:transparent;border-radius:50%;animation:sp 0.8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+<section class="view" id="v-new" hidden>
+ <div class="wrap"><div class="formW">
+  <h1 data-i18n="f_title"></h1>
+  <div class="quick"><span class="mu" data-i18n="f_quick"></span><span id="quickEx" style="display:contents"></span></div>
+  <form id="form" novalidate>
+   <div class="card stepC"><h2 class="stepH"><span>1</span><span style="all:unset" data-i18n="f_s1"></span></h2>
+    <div class="fg"><label class="f"><span data-i18n="f_name"></span><input type="text" dir="auto" id="fName" maxlength="80" data-i18n-ph="f_name_ph"></label><label class="f"><span data-i18n="f_cat"></span><select id="fCat"></select></label>
+     <label class="f" style="grid-column:1/-1"><span data-i18n="f_desc"></span><textarea dir="auto" id="fDesc" rows="2" maxlength="400" data-i18n-ph="f_desc_ph"></textarea><span class="help" data-i18n="f_desc_help"></span></label></div></div>
+   <div class="card stepC"><h2 class="stepH"><span>2</span><span style="all:unset" data-i18n="f_s2"></span></h2>
+    <div class="seg" role="group"><button type="button" data-in="up" aria-pressed="true" data-i18n="f_up"></button><button type="button" data-in="paste" aria-pressed="false" data-i18n="f_paste"></button></div>
+    <div id="inUp"><label class="drop" id="drop"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5l5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg><b data-i18n="f_drop"></b><span class="mu sm" data-i18n="f_drop2"></span><input type="file" id="fFile" accept=".xml,text/xml,application/xml" hidden></label></div>
+    <div id="inPaste" hidden><textarea id="fXml" class="xml" spellcheck="false" aria-label="AndroidManifest.xml"></textarea><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px"><span class="help" data-i18n="f_paste_help"></span><button type="button" class="btn gh" style="min-height:36px;font-size:14px" id="fTpl" data-i18n="f_tpl"></button></div></div>
+    <div class="found no" id="found" aria-live="polite"></div></div>
+   <div class="card stepC"><h2 class="stepH"><span>3</span><span style="all:unset" data-i18n="f_s3"></span></h2>
+    <div class="opts"><label class="opt"><input type="radio" name="mode" value="rules" checked><div><b data-i18n="m_quick"></b><span data-i18n="m_quick_d"></span></div></label><label class="opt" id="aiOpt"><input type="radio" name="mode" value="hybrid"><div><b><span data-i18n="m_ai"></span> <span class="ai">AI</span></b><span id="aiNote" data-i18n="m_ai_d"></span></div></label></div></div>
+   <div class="goRow"><button class="btn big" id="go" type="submit"><span data-i18n="f_go"></span><span aria-hidden="true" class="arr">→</span></button><button class="btn gh" type="button" id="clr" data-i18n="f_clear"></button><span id="st" class="mu" style="display:flex;align-items:center;gap:8px"></span></div>
+   <div class="err" id="err" role="alert"></div>
+  </form>
+ </div></div>
+</section>
+
+<!-- ================= RESULTS ================= -->
+<style>
+.resW{padding-block:clamp(24px,3.5vw,40px);display:grid;gap:18px}
+.vTop{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.vTop h1{font-size:clamp(26px,3vw,34px);margin-top:2px}.modeTag{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;border:1px solid var(--ln);color:var(--mu);margin-top:8px}.modeTag.hybrid{color:var(--vi);border-color:color-mix(in srgb,var(--vi) 45%,transparent)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.vGrid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;margin-top:22px}@media(max-width:700px){.vGrid{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}}
+.ringB{display:grid;justify-items:center;gap:12px}.lvl{font-size:17px;font-weight:700;padding:5px 18px;border-radius:999px;border:1.5px solid}
+.verdict{font-size:clamp(21px,2.4vw,27px);font-weight:600;line-height:1.35;margin:0}.why{color:var(--mu);margin:10px 0 0;font-size:16px}
+.pills{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}@media(max-width:700px){.pills{justify-content:center}}
+.pill{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:14px;border:1px solid var(--ln);background:var(--pn2);cursor:pointer}
+.pill b{font-size:24px;line-height:1;color:var(--c)}.pill span{font-size:14.5px;font-weight:500}.pill i{width:10px;height:10px;border-radius:50%;background:var(--c)}.pill:hover{border-color:var(--c)}
+.sh{display:flex;justify-content:space-between;align-items:baseline;gap:8px 16px;flex-wrap:wrap;margin-bottom:16px}.sh h2{font-size:21px}
+.recL{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:r}.recL li{counter-increment:r;position:relative;padding:14px 16px;padding-inline-start:56px;background:var(--pn2);border:1px solid var(--ln);border-radius:14px}
+.recL li::before{content:counter(r);position:absolute;inset-inline-start:16px;top:14px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--c);color:#fff}
+.recL b{font-size:16px}.recL p{margin:4px 0 0;font-size:14.5px;color:var(--ink2)}.pr{font-size:12.5px;font-weight:600;color:var(--c);display:block;margin-top:2px}
+.more{margin-top:10px;background:none;border:0;color:var(--bl);font-weight:600;cursor:pointer;padding:6px 0}
+.finds{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.find{border:1px solid var(--ln);border-top:4px solid var(--c);background:var(--pn2);border-radius:14px;padding:16px}
+.fTop{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}.fTop b{font-size:15.5px}
+.find dl{margin:10px 0 0;display:grid;gap:8px;font-size:14.5px}.find dt{font-size:12.5px;color:var(--mu);font-weight:600}.find dd{margin:0}.pts{display:inline-block;margin-top:12px;font-weight:700;color:var(--c);font-size:14.5px}
+.filt{display:flex;gap:6px;flex-wrap:wrap}.filt button{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--ln);background:var(--pn2);cursor:pointer;font-size:14px;font-weight:500}.filt button span{color:var(--mu);margin-inline-start:4px}.filt button[aria-pressed=true]{border-color:var(--bl);background:var(--bls)}
+.pl{display:grid;gap:8px}.pRow{border:1px solid var(--ln);border-inline-start:4px solid var(--c);border-radius:12px;background:var(--pn2)}
+.pRow>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.3fr) 20px;gap:12px;align-items:center;padding:12px 14px;min-height:58px}
+.pRow>summary::-webkit-details-marker{display:none}.pRow[open]>summary{border-bottom:1px solid var(--ln)}.pRow[open] .chev{transform:rotate(180deg)}.chev{transition:transform .15s;color:var(--mu)}
+.pN{display:grid}.pN .mono{font-weight:600;overflow-wrap:anywhere;font-size:14.5px}.pN small{color:var(--mu);font-size:13px}
+.rel{font-size:13px;font-weight:600;color:var(--rc);padding:2px 10px;border-radius:999px;background:color-mix(in srgb,var(--rc) 12%,transparent);white-space:nowrap;justify-self:start}
+.imp{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}.bar{height:7px;border-radius:4px;background:var(--ln);overflow:hidden}.bar i{display:block;height:100%;background:var(--c);border-radius:4px}.imp b{font-size:13.5px;font-variant-numeric:tabular-nums}
+.pBody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 26px;padding:16px}.pBody h4{font-size:12.5px;color:var(--mu);font-weight:600;margin-bottom:3px}.pBody p{margin:0;font-size:14.5px}
+@media(max-width:700px){.pRow>summary{grid-template-columns:minmax(0,1fr) auto;row-gap:8px}.pRow>summary .imp{grid-column:1/-1}.pRow>summary .chev{display:none}.pBody{grid-template-columns:minmax(0,1fr)}}
+details.card>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:18px}details.card>summary::-webkit-details-marker{display:none}details.card[open]>summary{margin-bottom:16px}
+.drvR{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 3.6em;gap:10px;align-items:center;font-size:14px;margin-top:8px}.drvR b{text-align:end;font-variant-numeric:tabular-nums}
+.stackB{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px;background:var(--pn2);margin-top:8px}.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13.5px;color:var(--mu)}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px}.legend b{color:var(--ink)}
+.cmpTop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:16px}@media(max-width:700px){.cmpTop{grid-template-columns:minmax(0,1fr)}}
+.cmpB{background:var(--pn2);border:1px solid var(--ln);border-radius:14px;padding:16px;display:grid;gap:6px;justify-items:start}.cmpB.mid{justify-items:center;text-align:center}.cmpB .v{font-size:34px;font-weight:700;line-height:1}
+.agBar{width:100%;height:8px;border-radius:4px;background:color-mix(in srgb,var(--cr) 30%,transparent);overflow:hidden}.agBar i{display:block;height:100%;background:var(--bl)}
+.aiSum{margin-top:14px;padding:14px 16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--vi) 40%,transparent);background:color-mix(in srgb,var(--vi) 8%,transparent)}
+.okL{color:var(--lo);font-weight:500;margin:0}
+.empty{text-align:center;padding:56px 20px}.empty svg{color:var(--bl)}
+</style>
+<section class="view" id="v-results" hidden>
+ <div class="wrap resW">
+  <div id="resEmpty" class="card empty"><svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.4 8.7-8 10-4.6-1.3-8-5-8-10v-6z"/><path d="M9 12h6"/></svg><h2 style="margin-top:14px" data-i18n="r_empty_t"></h2><p class="mu" data-i18n="r_empty_d"></p><a class="btn" href="#new" data-i18n="r_empty_btn"></a></div>
+  <div id="res" hidden style="display:grid;gap:18px"></div>
+ </div>
+</section>
+
+<!-- ================= EVALUATION ================= -->
+<style>.evW{padding-block:clamp(24px,3.5vw,40px);display:grid;gap:18px}.mcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:6px}</style>
+<section class="view" id="v-eval" hidden>
+ <div class="wrap evW">
+  <div class="card"><h1 style="font-size:clamp(26px,3vw,32px)" data-i18n="ev_t"></h1><p class="mu" style="max-width:70ch" data-i18n="ev_sub"></p>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px"><button class="btn" id="evR" data-i18n="ev_run_r"></button><button class="btn gh" id="evA" data-i18n="ev_run_a"></button><span id="evS" class="mu sm"></span></div>
+   <div id="evM" style="margin-top:20px"></div></div>
+  <div class="card"><div class="sh"><h2 data-i18n="ev_cases"></h2></div><p class="mu sm" style="margin-top:-8px" data-i18n="ev_cases_d"></p>
+   <div class="scroll"><table class="stack" id="evT"><thead><tr><th data-i18n="c_app"></th><th data-i18n="c_exp"></th><th data-i18n="c_mode"></th><th data-i18n="c_ok"></th><th data-i18n="c_fp"></th><th data-i18n="c_fn"></th><th data-i18n="c_risk"></th><th data-i18n="c_rate"></th></tr></thead><tbody></tbody></table></div>
+   <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center"><button class="btn gh" id="evC" data-i18n="ev_copy"></button><span id="evCs" class="mu sm"></span></div>
+   <textarea id="evBox" class="xml" style="display:none;min-height:120px;margin-top:8px" readonly aria-label="JSON"></textarea></div>
+ </div>
+</section>
+
+<!-- ================= ABOUT ================= -->
+<style>.abW{max-width:820px;margin:0 auto;padding-block:clamp(28px,4vw,48px);display:grid;gap:16px}.abW h2{font-size:20px;margin-bottom:10px}.abW p,.abW li{color:var(--ink2)}.abW ol,.abW ul{margin:0;padding-inline-start:22px;display:grid;gap:8px}
+.abW pre{background:var(--pn2);border:1px solid var(--ln);border-radius:12px;padding:14px;overflow-x:auto;font-size:13px;direction:ltr;text-align:left;margin:0}</style>
+<section class="view" id="v-about" hidden>
+ <div class="wrap"><div class="abW">
+  <h1 style="font-size:clamp(28px,3.2vw,36px)" data-i18n="ab_t"></h1>
+  <div class="card"><h2 data-i18n="ab_what"></h2><p style="margin:0" data-i18n="ab_what_d"></p></div>
+  <div class="card"><h2 data-i18n="ab_steps"></h2><ol><li data-i18n="ab_1"></li><li data-i18n="ab_2"></li><li data-i18n="ab_3"></li><li data-i18n="ab_4"></li><li data-i18n="ab_5"></li></ol></div>
+  <div class="card"><h2 data-i18n="ab_terms"></h2><ul><li data-i18n="ab_sens"></li><li data-i18n="ab_unn"></li><li data-i18n="ab_risky"></li></ul></div>
+  <div class="card"><h2 data-i18n="ab_score"></h2><pre>Permission risk = sensitivity × relevance factor   (needed ×0.5 · maybe ×0.8 · not needed ×1.25, max 100)
+Risk level      = Low &lt;25 · Medium 25–49 · High 50–74 · Critical ≥75
+
+App score (0–100) = 0.45 × highest permission risk
+                  + min(40, 0.35 × sum of not-needed risks)
+                  + min(15, 0.15 × sum of maybe-needed risks)
+                  + min(15, combination bonuses)</pre></div>
+  <div class="card"><h2 data-i18n="ab_lim"></h2><ul><li data-i18n="ab_l1"></li><li data-i18n="ab_l2"></li><li data-i18n="ab_l3"></li><li data-i18n="ab_l4"></li></ul></div>
+  <div class="card"><h2 data-i18n="ab_src"></h2><ul class="sm"><li><a href="https://developer.android.com/reference/android/Manifest.permission">Android: Manifest.permission</a></li><li><a href="https://developer.android.com/guide/topics/permissions/overview">Android: Permissions overview</a></li><li><a href="https://developer.android.com/training/data-storage/shared/photopicker">Android: Photo picker</a></li><li><a href="https://developer.android.com/identity/sms-retriever">Android: SMS Retriever API</a></li><li><a href="https://mas.owasp.org/MASVS/">OWASP MASVS (MASVS-PRIVACY)</a></li></ul></div>
+ </div></div>
+</section>
+</main>
+
+<script id="engine">
+const Engine=(()=>{
+const P={};
+// name: [group, protection, base sensitivity, what it grants, risk]
+const add=(g,rows)=>rows.forEach(([n,pl,b,d,r])=>P[n]={g,pl,b,d,r});
+add('Location',[
+['ACCESS_FINE_LOCATION','Dangerous',60,'precise GPS location','Reveals exact whereabouts, home and work addresses and movement patterns.'],
+['ACCESS_COARSE_LOCATION','Dangerous',40,'approximate location','Reveals the general area the user is in and travel patterns.'],
+['ACCESS_BACKGROUND_LOCATION','Dangerous',80,'location while the app is closed','Enables continuous tracking even when the user is not using the app.'],
+['ACCESS_MEDIA_LOCATION','Dangerous',45,'location tags inside photos','Can reveal where photos were taken, including the user\'s home.']]);
+add('Camera & Microphone',[
+['CAMERA','Dangerous',60,'the camera','Can capture photos or video of the user and their surroundings.'],
+['RECORD_AUDIO','Dangerous',65,'the microphone','Can record conversations and ambient audio.'],
+['FLASHLIGHT','Normal',3,'the camera flash LED','Minimal risk.']]);
+add('Contacts & Accounts',[
+['READ_CONTACTS','Dangerous',60,'the address book','Exposes names, numbers and emails of third parties who never agreed to share them.'],
+['WRITE_CONTACTS','Dangerous',55,'editing contacts','Can modify or delete the user\'s contacts.'],
+['GET_ACCOUNTS','Dangerous',40,'accounts on the device','Reveals the user\'s email addresses and linked accounts.']]);
+add('SMS & Calls',[
+['READ_SMS','Dangerous',80,'SMS messages','Exposes private messages and one-time passwords (OTP).'],
+['RECEIVE_SMS','Dangerous',70,'incoming SMS','Can intercept verification codes as they arrive.'],
+['SEND_SMS','Dangerous',80,'sending SMS','Can send messages, including to premium-rate numbers, without the user noticing.'],
+['RECEIVE_MMS','Dangerous',60,'incoming MMS','Can read incoming multimedia messages.'],
+['READ_CALL_LOG','Dangerous',80,'the call history','Reveals who the user talks to, when and for how long.'],
+['WRITE_CALL_LOG','Dangerous',65,'editing the call history','Can alter or erase records of calls.'],
+['CALL_PHONE','Dangerous',55,'placing phone calls','Can call numbers, including premium numbers, without dialer confirmation.'],
+['PROCESS_OUTGOING_CALLS','Dangerous',70,'outgoing call numbers','Can see and redirect numbers being dialled.'],
+['ANSWER_PHONE_CALLS','Dangerous',55,'answering calls','Can answer incoming calls programmatically.'],
+['READ_PHONE_NUMBERS','Dangerous',50,'the device phone number','Exposes the user\'s phone number.'],
+['MANAGE_OWN_CALLS','Normal',10,'VoIP calls managed by the app','Low risk; used by calling apps.'],
+['USE_SIP','Dangerous',40,'SIP internet calling','Can place internet calls.']]);
+add('Phone & Identity',[
+['READ_PHONE_STATE','Dangerous',45,'phone status and call state','Can be used to collect device identifiers and know when calls happen.']]);
+add('Storage & Media',[
+['READ_EXTERNAL_STORAGE','Dangerous',45,'shared storage (photos, downloads, documents)','Broad access to personal files on older Android versions.'],
+['WRITE_EXTERNAL_STORAGE','Dangerous',45,'writing to shared storage','Can modify or plant files in shared storage on older Android versions.'],
+['MANAGE_EXTERNAL_STORAGE','Special',75,'all files on shared storage','Near-complete access to the user\'s files; restricted by Google Play policy.'],
+['READ_MEDIA_IMAGES','Dangerous',40,'the whole photo library','Exposes every photo, which may include documents, faces and locations.'],
+['READ_MEDIA_VIDEO','Dangerous',40,'the whole video library','Exposes every video on the device.'],
+['READ_MEDIA_AUDIO','Dangerous',30,'audio files','Exposes music and voice recordings stored on the device.'],
+['READ_MEDIA_VISUAL_USER_SELECTED','Dangerous',15,'photos the user selects','Limited to items the user chose.']]);
+add('Calendar',[
+['READ_CALENDAR','Dangerous',45,'calendar events','Reveals schedule, meeting details and attendees.'],
+['WRITE_CALENDAR','Dangerous',40,'editing calendar events','Can add, change or delete events.']]);
+add('Sensors & Activity',[
+['BODY_SENSORS','Dangerous',60,'heart-rate and body sensors','Health data is highly sensitive personal information.'],
+['BODY_SENSORS_BACKGROUND','Dangerous',70,'body sensors while the app is closed','Continuous collection of health data.'],
+['ACTIVITY_RECOGNITION','Dangerous',40,'physical activity (walking, driving)','Reveals daily routines and movement.'],
+['HIGH_SAMPLING_RATE_SENSORS','Normal',15,'high-rate motion sensors','Fine motion data can be used for device fingerprinting.']]);
+add('Connectivity',[
+['BLUETOOTH_CONNECT','Dangerous',30,'paired Bluetooth devices','Can identify and connect to the user\'s paired devices.'],
+['BLUETOOTH_SCAN','Dangerous',35,'scanning for nearby Bluetooth devices','Bluetooth scans can be used to infer location.'],
+['BLUETOOTH_ADVERTISE','Dangerous',25,'advertising to nearby devices','Makes the device discoverable to others.'],
+['BLUETOOTH','Normal',10,'classic Bluetooth','Low risk.'],
+['BLUETOOTH_ADMIN','Normal',15,'Bluetooth settings and discovery','Can discover devices, which may hint at location.'],
+['NEARBY_WIFI_DEVICES','Dangerous',35,'nearby Wi-Fi devices','Wi-Fi scans can be used to infer location.'],
+['NFC','Normal',20,'the NFC radio','Low risk unless combined with payment features.'],
+['UWB_RANGING','Dangerous',30,'ultra-wideband ranging','Measures precise distance to nearby devices.'],
+['ACCESS_WIFI_STATE','Normal',8,'Wi-Fi status','Low risk.'],
+['CHANGE_WIFI_STATE','Normal',20,'changing Wi-Fi settings','Can connect or disconnect networks.'],
+['INTERNET','Normal',5,'the internet','Needed to send data off the device; low risk on its own.'],
+['ACCESS_NETWORK_STATE','Normal',3,'network status','Low risk.'],
+['CHANGE_NETWORK_STATE','Normal',15,'changing network settings','Low risk.']]);
+add('System & Device',[
+['SYSTEM_ALERT_WINDOW','Special',70,'drawing over other apps','Overlays can fake login screens (phishing) or trick taps (tapjacking).'],
+['BIND_ACCESSIBILITY_SERVICE','Special',90,'an accessibility service','Can read everything on screen and act as the user; a common malware technique.'],
+['BIND_DEVICE_ADMIN','Special',90,'device administrator rights','Can lock or wipe the device and resist uninstall.'],
+['BIND_NOTIFICATION_LISTENER_SERVICE','Special',80,'all notifications','Can read message previews and OTP codes from other apps.'],
+['REQUEST_INSTALL_PACKAGES','Special',75,'installing other apps','Can download and install additional APKs.'],
+['REQUEST_DELETE_PACKAGES','Normal',30,'requesting app uninstalls','Can prompt the user to remove other apps.'],
+['QUERY_ALL_PACKAGES','Normal',45,'the list of installed apps','Installed apps reveal interests, health, finance and beliefs.'],
+['WRITE_SETTINGS','Special',50,'system settings','Can change device-wide settings.'],
+['PACKAGE_USAGE_STATS','Special',60,'app usage history','Reveals which apps the user uses and when.'],
+['REQUEST_IGNORE_BATTERY_OPTIMIZATIONS','Normal',20,'exemption from battery limits','Lets the app keep running in the background.'],
+['DISABLE_KEYGUARD','Normal',30,'disabling the lock screen','Weakens device lock protection.'],
+['KILL_BACKGROUND_PROCESSES','Normal',15,'stopping other apps','Low risk.'],
+['SET_WALLPAPER','Normal',3,'setting the wallpaper','Minimal risk.'],
+['SET_WALLPAPER_HINTS','Normal',3,'wallpaper size hints','Minimal risk.'],
+['USE_BIOMETRIC','Normal',5,'biometric prompt','Low risk; the app never receives the fingerprint itself.'],
+['USE_FINGERPRINT','Normal',5,'fingerprint prompt (legacy)','Low risk.']]);
+add('Background & Notifications',[
+['WAKE_LOCK','Normal',3,'keeping the device awake','Low risk.'],
+['VIBRATE','Normal',2,'vibration','Minimal risk.'],
+['POST_NOTIFICATIONS','Dangerous',10,'showing notifications','Notifications can be misused for spam.'],
+['FOREGROUND_SERVICE','Normal',8,'foreground services','Low risk; shows a visible notification.'],
+['FOREGROUND_SERVICE_LOCATION','Normal',10,'location foreground service','Low risk on its own.'],
+['FOREGROUND_SERVICE_MEDIA_PLAYBACK','Normal',5,'media playback service','Low risk.'],
+['FOREGROUND_SERVICE_HEALTH','Normal',8,'health foreground service','Low risk on its own.'],
+['FOREGROUND_SERVICE_CAMERA','Normal',10,'camera foreground service','Low risk on its own.'],
+['FOREGROUND_SERVICE_MICROPHONE','Normal',10,'microphone foreground service','Low risk on its own.'],
+['FOREGROUND_SERVICE_DATA_SYNC','Normal',5,'data sync service','Low risk.'],
+['RECEIVE_BOOT_COMPLETED','Normal',12,'starting after reboot','Lets the app run without the user opening it.'],
+['SCHEDULE_EXACT_ALARM','Normal',10,'exact alarms','Low risk.'],
+['USE_EXACT_ALARM','Normal',10,'exact alarms','Low risk.'],
+['USE_FULL_SCREEN_INTENT','Normal',15,'full-screen alerts','Can take over the screen for calls or alarms.']]);
+
+const BASE=['INTERNET','ACCESS_NETWORK_STATE','ACCESS_WIFI_STATE','WAKE_LOCK','VIBRATE','POST_NOTIFICATIONS','FOREGROUND_SERVICE','FOREGROUND_SERVICE_DATA_SYNC','USE_BIOMETRIC','USE_FINGERPRINT'];
+const MEDIA=['READ_MEDIA_IMAGES','READ_MEDIA_VIDEO','READ_MEDIA_VISUAL_USER_SELECTED','READ_EXTERNAL_STORAGE','WRITE_EXTERNAL_STORAGE'];
+const LOC=['ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION'];
+// category -> [expected, context-dependent]
+const CATS={
+'Social Media':[['CAMERA','RECORD_AUDIO',...MEDIA],['READ_CONTACTS',...LOC,'GET_ACCOUNTS','READ_MEDIA_AUDIO','RECEIVE_BOOT_COMPLETED','BLUETOOTH_CONNECT','FOREGROUND_SERVICE_CAMERA','FOREGROUND_SERVICE_MICROPHONE']],
+'Communication':[['CAMERA','RECORD_AUDIO','READ_CONTACTS',...MEDIA,'MANAGE_OWN_CALLS','USE_FULL_SCREEN_INTENT','FOREGROUND_SERVICE_MICROPHONE','FOREGROUND_SERVICE_CAMERA'],['READ_SMS','RECEIVE_SMS','SEND_SMS','CALL_PHONE','READ_PHONE_NUMBERS','READ_PHONE_STATE','WRITE_CONTACTS',...LOC,'BLUETOOTH_CONNECT','RECEIVE_BOOT_COMPLETED','GET_ACCOUNTS','READ_MEDIA_AUDIO']],
+'Camera & Photo':[['CAMERA',...MEDIA],['RECORD_AUDIO','ACCESS_MEDIA_LOCATION',...LOC,'FOREGROUND_SERVICE_CAMERA']],
+'Gaming':[[],['RECORD_AUDIO','BLUETOOTH_CONNECT','BLUETOOTH_SCAN','READ_MEDIA_IMAGES']],
+'Navigation':[[...LOC,'FOREGROUND_SERVICE_LOCATION'],['ACCESS_BACKGROUND_LOCATION','RECORD_AUDIO','BLUETOOTH_CONNECT','READ_CONTACTS','RECEIVE_BOOT_COMPLETED','SYSTEM_ALERT_WINDOW','READ_CALENDAR']],
+'Shopping':[[],['CAMERA',...LOC,'READ_MEDIA_IMAGES','READ_MEDIA_VISUAL_USER_SELECTED','NFC']],
+'Weather':[['ACCESS_COARSE_LOCATION'],['ACCESS_FINE_LOCATION','ACCESS_BACKGROUND_LOCATION','RECEIVE_BOOT_COMPLETED','SCHEDULE_EXACT_ALARM']],
+'Utility':[['FLASHLIGHT'],['CAMERA','RECEIVE_BOOT_COMPLETED','SCHEDULE_EXACT_ALARM','USE_EXACT_ALARM']],
+'Health & Fitness':[['ACTIVITY_RECOGNITION','BODY_SENSORS','BLUETOOTH_CONNECT','BLUETOOTH_SCAN','FOREGROUND_SERVICE_HEALTH','HIGH_SAMPLING_RATE_SENSORS'],[...LOC,'ACCESS_BACKGROUND_LOCATION','BODY_SENSORS_BACKGROUND','FOREGROUND_SERVICE_LOCATION','CAMERA','READ_MEDIA_IMAGES','RECEIVE_BOOT_COMPLETED','SCHEDULE_EXACT_ALARM']],
+'Music & Audio':[['READ_MEDIA_AUDIO','READ_EXTERNAL_STORAGE','BLUETOOTH_CONNECT','FOREGROUND_SERVICE_MEDIA_PLAYBACK'],['RECORD_AUDIO','READ_PHONE_STATE','BLUETOOTH_SCAN']],
+'Finance & Banking':[[],['CAMERA',...LOC,'READ_PHONE_STATE','NFC','READ_CONTACTS','READ_MEDIA_IMAGES']],
+'Productivity':[['READ_CALENDAR','WRITE_CALENDAR'],['CAMERA','RECORD_AUDIO','READ_CONTACTS',...LOC,'READ_MEDIA_IMAGES','RECEIVE_BOOT_COMPLETED','SCHEDULE_EXACT_ALARM','USE_EXACT_ALARM','GET_ACCOUNTS']],
+'Education':[[],['CAMERA','RECORD_AUDIO','READ_MEDIA_IMAGES','READ_CALENDAR']],
+'Personalization':[['SET_WALLPAPER','SET_WALLPAPER_HINTS'],['READ_MEDIA_IMAGES','READ_MEDIA_VISUAL_USER_SELECTED']],
+'Other':[[],[]]};
+// description keywords that make a permission expected
+const KW=[
+[/\b(camera|photo|picture|selfie|scan|qr|barcode|video call|torch|flashlight|document scan|live)\b/i,['CAMERA','FOREGROUND_SERVICE_CAMERA']],
+[/\b(voice|audio call|record|microphone|mic|speech|podcast|video call|karaoke|calls?)\b/i,['RECORD_AUDIO','FOREGROUND_SERVICE_MICROPHONE']],
+[/\b(location|maps?|navigat\w*|gps|nearby|near you|weather|forecast|delivery|ride|route|runs?)\b/i,['ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION']],
+[/\b(background location|geofenc\w*|turn-by-turn|run tracking|tracks? runs?)\b/i,['ACCESS_BACKGROUND_LOCATION','FOREGROUND_SERVICE_LOCATION']],
+[/\b(contacts?|invite|address book|phonebook)\b/i,['READ_CONTACTS']],
+[/\b(sms|text messag\w*)\b/i,['READ_SMS','RECEIVE_SMS','SEND_SMS']],
+[/\b(dialer|caller id|call log|call block\w*|spam calls?)\b/i,['READ_CALL_LOG','READ_PHONE_STATE','CALL_PHONE']],
+[/\b(calendar|schedule|appointments?|meetings?)\b/i,['READ_CALENDAR','WRITE_CALENDAR']],
+[/\b(gallery|photos?|images?|videos?|upload|edit)\b/i,['READ_MEDIA_IMAGES','READ_MEDIA_VIDEO','READ_MEDIA_VISUAL_USER_SELECTED']],
+[/\b(music|songs?|playlists?|ringtones?|audio files?)\b/i,['READ_MEDIA_AUDIO','FOREGROUND_SERVICE_MEDIA_PLAYBACK']],
+[/\b(bluetooth|headphones?|earbuds?|wearable|smartwatch|watch|speakers?)\b/i,['BLUETOOTH_CONNECT','BLUETOOTH_SCAN']],
+[/\b(steps?|fitness|heart|workouts?|health|sleep)\b/i,['ACTIVITY_RECOGNITION','BODY_SENSORS']],
+[/\b(nfc|tap to pay|contactless)\b/i,['NFC']],
+[/\b(floating|overlay|bubble)\b/i,['SYSTEM_ALERT_WINDOW']],
+[/\b(app store|install apps|updater|file manager)\b/i,['REQUEST_INSTALL_PACKAGES']],
+[/\b(file manager|backup|cleaner)\b/i,['MANAGE_EXTERNAL_STORAGE']],
+[/\b(accessibility|screen reader|assistive)\b/i,['BIND_ACCESSIBILITY_SERVICE']],
+[/\b(launcher|antivirus|app manager)\b/i,['QUERY_ALL_PACKAGES']],
+[/\b(wallpapers?)\b/i,['SET_WALLPAPER','SET_WALLPAPER_HINTS']],
+[/\b(alarms?|reminders?|timer)\b/i,['SCHEDULE_EXACT_ALARM','USE_EXACT_ALARM','USE_FULL_SCREEN_INTENT']]];
+
+const COMBOS=[
+{need:[['RECORD_AUDIO'],['INTERNET']],b:8,t:'Microphone + internet',w:'Recorded audio could be sent off the device.'},
+{need:[['ACCESS_FINE_LOCATION','ACCESS_BACKGROUND_LOCATION'],['INTERNET']],b:6,t:'Precise location + internet',w:'Location history could be uploaded to build a movement profile.'},
+{need:[['ACCESS_BACKGROUND_LOCATION'],['RECEIVE_BOOT_COMPLETED']],b:6,t:'Persistent background tracking',w:'Starts at boot and can track location while the app is closed.'},
+{need:[['READ_SMS','RECEIVE_SMS'],['INTERNET']],b:10,t:'SMS access + internet',w:'One-time passwords and private messages could be intercepted and forwarded.'},
+{need:[['SEND_SMS'],['READ_SMS','RECEIVE_SMS']],b:8,t:'Full SMS control',w:'Reading and sending SMS together allows silent premium-SMS fraud or OTP relay.'},
+{need:[['READ_CONTACTS'],['INTERNET']],b:6,t:'Contacts + internet',w:'The address book (third-party data) could be uploaded.'},
+{need:[['READ_CALL_LOG'],['READ_CONTACTS']],b:8,t:'Call log + contacts',w:'Together they map the user\'s social network: who, when, how often.'},
+{need:[['CAMERA'],['RECORD_AUDIO'],['ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION']],b:8,t:'Camera + microphone + location',w:'Combined, these give a full picture of where the user is and what is happening around them.'},
+{need:[['SYSTEM_ALERT_WINDOW'],['BIND_ACCESSIBILITY_SERVICE']],b:15,t:'Overlay + accessibility',w:'This pairing is the typical pattern of banking trojans: fake screens plus reading and controlling the UI.'},
+{need:[['REQUEST_INSTALL_PACKAGES'],['INTERNET']],b:8,t:'Install packages + internet',w:'The app could download and install other apps.'},
+{need:[['READ_PHONE_STATE','READ_PHONE_NUMBERS'],['INTERNET']],b:4,t:'Phone identity + internet',w:'Device and phone identifiers could be collected for tracking.'},
+{need:[['BIND_NOTIFICATION_LISTENER_SERVICE'],['INTERNET']],b:10,t:'Notification access + internet',w:'Notification text (messages, OTPs) from other apps could be forwarded.'},
+{need:[['RECEIVE_BOOT_COMPLETED'],['RECORD_AUDIO','CAMERA']],b:6,t:'Auto-start + capture',w:'Starts after reboot with access to camera or microphone.'}];
+
+const FACTOR={expected:.5,contextual:.8,unrelated:1.25};
+const lvl=s=>s<25?'Low':s<50?'Medium':s<75?'High':'Critical';
+const cls=s=>s<25?'Low':s<50?'Moderate':s<75?'High':'Critical';
+const short=n=>n.replace(/^android\.permission\./,'');
+
+/* ---------- parsing ---------- */
+function parse(text){
+ const t=(text||'').trim();
+ if(!t)throw new Error('Paste the AndroidManifest.xml contents or upload the file.');
+ const out=new Map(),notes=[];
+ const addP=(full,extra)=>{const n=full.trim();if(!n)return;const k=n.startsWith('android.permission.')||!n.includes('.')?short(n):n;if(!out.has(k))out.set(k,{name:k,full:n.includes('.')?n:'android.permission.'+n,...extra})};
+ if(!t.startsWith('<')){t.split(/[\s,;]+/).filter(Boolean).forEach(x=>{if(!/^[A-Za-z0-9_.]+$/.test(x))throw new Error('Unrecognised entry "'+x.slice(0,40)+'". Use permission names or a manifest.');addP(x)});return{perms:[...out.values()],notes:['Parsed as a plain list of permission names.'],pkg:''}}
+ const doc=new DOMParser().parseFromString(t,'application/xml');
+ const pe=doc.getElementsByTagName('parsererror')[0];
+ if(pe)throw new Error('Invalid XML: '+(pe.textContent||'').split('\n').find(l=>l.trim())?.slice(0,160));
+ const root=doc.documentElement;
+ if(!root||root.nodeName!=='manifest')throw new Error('The root element must be <manifest>. This does not look like an AndroidManifest.xml.');
+ const NS='http://schemas.android.com/apk/res/android';
+ const attr=(el,a)=>el.getAttributeNS(NS,a)||el.getAttribute('android:'+a)||'';
+ for(const tag of['uses-permission','uses-permission-sdk-23']){for(const el of doc.getElementsByTagName(tag)){const n=attr(el,'name');const mx=attr(el,'maxSdkVersion');if(n)addP(n,mx?{maxSdk:mx}:{})}}
+ for(const tag of['service','receiver','activity']){for(const el of doc.getElementsByTagName(tag)){const n=attr(el,'permission');if(/BIND_(ACCESSIBILITY_SERVICE|DEVICE_ADMIN|NOTIFICATION_LISTENER_SERVICE)/.test(n)){addP(n,{via:tag+' '+(attr(el,'name')||'')});notes.push(short(n)+' found on a <'+tag+'> declaration.')}}}
+ const pkg=root.getAttribute('package')||'';
+ if(!out.size)notes.push('No <uses-permission> elements were found.');
+ return{perms:[...out.values()],notes,pkg};
+}
+
+/* ---------- relevance (rule-based context analysis) ---------- */
+function ruleRelevance(name,cat,desc){
+ const c=CATS[cat]||CATS.Other;
+ if(BASE.includes(name))return{rel:'expected',k:'base',why:'Standard low-impact permission used by most apps.'};
+ for(const[re,ps]of KW){if(ps.includes(name)){const m=(desc||'').match(re);if(m)return{rel:'expected',k:'kw',arg:m[0],why:'The description mentions "'+m[0]+'", which needs this access.'}}}
+ if(c[0].includes(name))return{rel:'expected',k:'cat',why:'Commonly required by '+cat+' apps.'};
+ if(c[1].includes(name))return{rel:'contextual',k:'ctx',why:'Some '+cat+' apps use this for an optional feature, but the description does not confirm one.'};
+ return{rel:'unrelated',k:'none',why:'Neither the '+cat+' category nor the description explains a need for this.'};
+}
+
+/* ---------- full analysis ---------- */
+function analyze(app,parsed,aiRel){
+ const rows=parsed.perms.map(p=>{
+  const kb=P[p.name];
+  const isCustom=p.full&&!p.full.startsWith('android.permission.');
+  const info=kb||{g:isCustom?'App-defined':'Unknown',pl:isCustom?'Custom':'Unknown',b:isCustom?10:30,d:isCustom?'an app-defined permission':'a permission not in the knowledge base',r:isCustom?'Defined by the app or a library; review its purpose.':'Not in the knowledge base. Check the Android documentation and review manually.'};
+  let rr=ruleRelevance(p.name,app.category,app.description),src='rules';
+  if(aiRel&&aiRel[p.name]){rr={rel:aiRel[p.name].rel,why:aiRel[p.name].why,k:'ai'};src='Claude'}
+  const risk=Math.min(100,Math.round(info.b*FACTOR[rr.rel]));
+  const explanation='Grants '+info.d+'. '+info.r+' '+rr.why+(p.maxSdk?' (Only requested up to Android API '+p.maxSdk+'.)':'')+' Risk = '+info.b+' × '+FACTOR[rr.rel]+' = '+risk+'.';
+  return{relK:rr.k,relArg:rr.arg||'',name:p.name,full:p.full,group:info.g,protection:info.pl,base:info.b,sensitivity:lvl(info.b),sensitive:info.b>=25,relevance:rr.rel,relWhy:rr.why,src,risk,level:lvl(risk),unnecessary:rr.rel==='unrelated',known:!!kb,explanation,data:info.d,riskText:info.r,maxSdk:p.maxSdk};
+ }).sort((a,b)=>b.risk-a.risk);
+ const by=Object.fromEntries(rows.map(r=>[r.name,r]));
+ const combos=COMBOS.map((cb,ci)=>{const hit=cb.need.map(alts=>alts.find(a=>by[a]));if(hit.some(h=>!h))return null;
+  const members=hit.map(h=>by[h]).filter(r=>!BASE.includes(r.name));
+  const anyU=members.some(r=>r.relevance==='unrelated'),anyC=members.some(r=>r.relevance==='contextual');
+  const applied=anyU?cb.b:anyC?cb.b/2:0;
+  return{ci,sk:anyU?'u':anyC?'c':'e',title:cb.t,why:cb.w,perms:hit,bonus:cb.b,applied,status:anyU?'Includes an unnecessary permission':anyC?'Includes a context-dependent permission':'All members expected; informational only'}}).filter(Boolean);
+ const peak=rows.length?rows[0].risk:0;
+ const sumU=rows.filter(r=>r.relevance==='unrelated').reduce((a,r)=>a+r.risk,0);
+ const sumC=rows.filter(r=>r.relevance==='contextual').reduce((a,r)=>a+r.risk,0);
+ const sumB=combos.reduce((a,c)=>a+c.applied,0);
+ const parts=[
+  {label:'Highest permission risk',calc:'0.45 × '+peak,val:.45*peak},
+  {label:'Unnecessary permissions',calc:'min(40, 0.35 × '+sumU+')',val:Math.min(40,.35*sumU)},
+  {label:'Context-dependent permissions',calc:'min(15, 0.15 × '+sumC+')',val:Math.min(15,.15*sumC)},
+  {label:'Risky combinations',calc:'min(15, '+sumB+')',val:Math.min(15,sumB)}];
+ const score=Math.min(100,Math.round(parts.reduce((a,p)=>a+p.val,0)));
+ const counts={Low:0,Medium:0,High:0,Critical:0};rows.forEach(r=>counts[r.level]++);
+ const groups={};rows.forEach(r=>{(groups[r.group]=groups[r.group]||{Low:0,Medium:0,High:0,Critical:0,n:0});groups[r.group][r.level]++;groups[r.group].n++});
+ return{app,pkg:parsed.pkg,notes:parsed.notes,rows,combos,parts,score,classification:cls(score),counts,groups,
+  unnecessary:rows.filter(r=>r.unnecessary).map(r=>r.name),recs:recommend(app,rows,by),mode:aiRel?'hybrid':'rules',at:new Date()};
+}
+
+/* ---------- recommendations ---------- */
+function recommend(app,rows,by){
+ const R=[],cat=app.category;
+ let k='',ak='';const push=(perm,action,why,pr)=>R.push({perm,action,why,priority:pr,k,ak:k==='remove'?ak:''});
+ for(const r of rows){
+  const n=r.name;
+  if(r.relevance==='unrelated'&&r.base>=10){
+   const alt={READ_SMS:' If it is used to read verification codes, use the SMS Retriever or SMS User Consent API, which need no SMS permission.',RECEIVE_SMS:' For verification codes, the SMS Retriever API needs no permission.',READ_CONTACTS:' To pick one contact, use the system contact picker (ACTION_PICK), which needs no permission.',READ_MEDIA_IMAGES:' To let users pick photos, use the Android Photo Picker, which needs no permission.',READ_EXTERNAL_STORAGE:' Use the Photo Picker or Storage Access Framework instead.',READ_PHONE_STATE:' Use app-scoped identifiers instead of device identifiers.',CAMERA:' If a photo is needed occasionally, launch the system camera with an intent instead.',QUERY_ALL_PACKAGES:' Declare specific packages in a <queries> element instead.'}[n]||'';
+   k='remove';ak=alt?n:'';push(n,'Remove '+n,app.name+' is a '+cat+' app and nothing in its purpose needs '+r.data+'. Removing it shrinks what an attacker or SDK could misuse (least privilege) and avoids Google Play policy issues.'+alt,r.level==='Critical'||r.level==='High'?'High':'Medium');continue}
+  if(n==='ACCESS_FINE_LOCATION'&&['Weather','Shopping','Social Media','Finance & Banking','Gaming'].includes(cat)){k='coarse';ak='';push(n,'Use approximate location instead','A '+cat+' app can usually work at city or neighbourhood level, so ACCESS_COARSE_LOCATION gives less tracking ability with the same features.','Medium')}
+  else if(n==='ACCESS_BACKGROUND_LOCATION'){k='bg';push(n,'Avoid background location unless a core feature needs it','Background access allows tracking while the app is closed. Request it only after foreground access, for a named feature, with a clear explanation; Google Play requires justification.','High')}
+  else if(['READ_EXTERNAL_STORAGE','WRITE_EXTERNAL_STORAGE'].includes(n)&&!r.maxSdk){k='legacy';push(n,'Limit legacy storage access','Broad storage access is obsolete on Android 13+. Add maxSdkVersion and use READ_MEDIA_* or the Photo Picker for newer versions.','Medium')}
+  else if(n==='MANAGE_EXTERNAL_STORAGE'){k='mes';push(n,'Replace all-files access','All-files access is restricted by Google Play. The Storage Access Framework lets users grant access to specific files only.','High')}
+  else if(['SYSTEM_ALERT_WINDOW','BIND_ACCESSIBILITY_SERVICE','BIND_DEVICE_ADMIN','BIND_NOTIFICATION_LISTENER_SERVICE','REQUEST_INSTALL_PACKAGES'].includes(n)){k='power';push(n,'Justify or remove '+n,'This is a high-power capability often abused by malware. Keep it only if it is a core, clearly disclosed feature.','High')}
+  else if(r.relevance==='contextual'&&r.base>=40){k='ctx';push(n,'Request '+n+' only when its feature is used','This may be justified for an optional feature. Ask at the moment the feature is opened, explain why, and keep the app working if the user declines.','Medium')}
+ }
+ if(rows.some(r=>r.protection==='Dangerous'&&r.relevance!=='unrelated'&&r.base>=40)){k='general';push('General','Request dangerous permissions in context','Asking at the moment of use, with a short explanation, makes the purpose clear to users and reduces unnecessary grants.','Low')}
+ return R;
+}
+
+/* ---------- Claude layer ---------- */
+function aiPrompt(app,parsed,lang){
+ const list=parsed.perms.map(p=>'- '+p.name+': '+(P[p.name]?P[p.name].d:'unknown permission')).join('\n');
+ return `You are an Android security analyst. Judge whether each declared permission is needed for this app's stated purpose.
+
+App name: ${app.name}
+Category: ${app.category}
+Description: ${app.description||'(none)'}
+Declared permissions:
+${list}
+
+Definitions:
+- "expected": clearly needed for the stated purpose or a typical core feature, or a standard low-impact permission (e.g. INTERNET).
+- "contextual": could be justified by a plausible optional feature of this kind of app, but the description does not confirm it.
+- "unrelated": no stated or typical feature of this app needs it.
+Rules: a sensitive permission can still be expected. Do not mark a permission unrelated just because it is sensitive. Do not claim the app is malicious; talk about potential risk.
+
+${lang==='ar'?'Write every "reason", the "summary", and each recommendation\'s "action" and "why" in formal Modern Standard Arabic (not dialect). Keep permission names in English.\n':''}Return ONLY a JSON object, no markdown:
+{"permissions":[{"name":"PERMISSION_NAME","relevance":"expected|contextual|unrelated","reason":"one sentence tied to this app"}],"summary":"2-3 sentence overall security and privacy assessment","recommendations":[{"permission":"PERMISSION_NAME","action":"short imperative","why":"one sentence"}]}`}
+function parseAI(text){const a=text.indexOf('{'),b=text.lastIndexOf('}');if(a<0||b<a)throw new Error('AI did not return JSON');const d=JSON.parse(text.slice(a,b+1));
+ const rel={};(d.permissions||[]).forEach(p=>{const n=short(String(p.name||''));const r=String(p.relevance||'').toLowerCase();if(n&&FACTOR[r])rel[n]={rel:r,why:String(p.reason||'').slice(0,300)}});
+ return{rel,summary:String(d.summary||'').slice(0,800),recs:(d.recommendations||[]).slice(0,12).map(r=>({perm:short(String(r.permission||'')),action:String(r.action||'').slice(0,140),why:String(r.why||'').slice(0,300)}))}}
+
+/* ---------- evaluation ---------- */
+function scoreCase(tc,res){
+ const flagged=new Set(res.unnecessary);const exp=new Set(tc.unnecessary),just=new Set(tc.justified);
+ const tp=[...exp].filter(p=>flagged.has(p)),fn=[...exp].filter(p=>!flagged.has(p)),fp=[...just].filter(p=>flagged.has(p)),tn=[...just].filter(p=>!flagged.has(p));
+ const order=['Low','Moderate','High','Critical'];const d=Math.abs(order.indexOf(tc.level)-order.indexOf(res.classification));
+ return{tp,fn,fp,tn,riskExact:d===0,riskNear:d<=1}}
+function metrics(list){let TP=0,FP=0,FN=0,TN=0,ex=0,near=0;list.forEach(s=>{TP+=s.tp.length;FP+=s.fp.length;FN+=s.fn.length;TN+=s.tn.length;ex+=s.riskExact;near+=s.riskNear});
+ const pr=TP+FP?TP/(TP+FP):0,rc=TP+FN?TP/(TP+FN):0;return{TP,FP,FN,TN,accuracy:(TP+TN)/Math.max(1,TP+TN+FP+FN),precision:pr,recall:rc,f1:pr+rc?2*pr*rc/(pr+rc):0,riskExact:ex/Math.max(1,list.length),riskNear:near/Math.max(1,list.length),n:list.length}}
+
+return{P,CATS,parse,analyze,aiPrompt,parseAI,scoreCase,metrics,lvl,cls};
+})();
+
+/* ---------- test set (simulated apps with expected answers) ---------- */
+const TESTS=[
+{id:'calc',name:'Calculator Pro',category:'Utility',description:'Basic and scientific calculator with calculation history.',perms:['INTERNET','VIBRATE','READ_CONTACTS','RECORD_AUDIO','ACCESS_FINE_LOCATION'],unnecessary:['READ_CONTACTS','RECORD_AUDIO','ACCESS_FINE_LOCATION'],justified:['INTERNET','VIBRATE'],either:[],level:'High'},
+{id:'flash',name:'Bright Flashlight',category:'Utility',description:'Turns on the camera LED as a flashlight, with a screen-light mode.',perms:['CAMERA','FLASHLIGHT','INTERNET','READ_SMS','SEND_SMS','READ_CONTACTS','ACCESS_COARSE_LOCATION'],unnecessary:['READ_SMS','SEND_SMS','READ_CONTACTS','ACCESS_COARSE_LOCATION'],justified:['CAMERA','FLASHLIGHT','INTERNET'],either:[],level:'Critical'},
+{id:'nav',name:'RouteGo Maps',category:'Navigation',description:'Turn-by-turn GPS navigation with live traffic and voice guidance.',perms:['ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION','ACCESS_BACKGROUND_LOCATION','FOREGROUND_SERVICE','FOREGROUND_SERVICE_LOCATION','INTERNET','POST_NOTIFICATIONS'],unnecessary:[],justified:['ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION','FOREGROUND_SERVICE','FOREGROUND_SERVICE_LOCATION','INTERNET','POST_NOTIFICATIONS'],either:['ACCESS_BACKGROUND_LOCATION'],level:'Moderate'},
+{id:'social',name:'SnapShare',category:'Social Media',description:'Share photos and short videos with friends, chat and go live.',perms:['CAMERA','RECORD_AUDIO','READ_MEDIA_IMAGES','READ_MEDIA_VIDEO','READ_CONTACTS','ACCESS_FINE_LOCATION','INTERNET','POST_NOTIFICATIONS'],unnecessary:[],justified:['CAMERA','RECORD_AUDIO','READ_MEDIA_IMAGES','READ_MEDIA_VIDEO','INTERNET','POST_NOTIFICATIONS'],either:['READ_CONTACTS','ACCESS_FINE_LOCATION'],level:'Moderate'},
+{id:'weather',name:'SkyCast Weather',category:'Weather',description:'Daily forecasts and severe weather alerts for your area.',perms:['ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION','INTERNET','READ_SMS','READ_CALL_LOG','READ_PHONE_STATE'],unnecessary:['READ_SMS','READ_CALL_LOG','READ_PHONE_STATE'],justified:['ACCESS_COARSE_LOCATION','INTERNET'],either:['ACCESS_FINE_LOCATION'],level:'Critical'},
+{id:'qr',name:'QuickScan QR',category:'Utility',description:'Scan QR codes and barcodes with the camera and open links.',perms:['CAMERA','INTERNET','VIBRATE'],unnecessary:[],justified:['CAMERA','INTERNET','VIBRATE'],either:[],level:'Low'},
+{id:'fit',name:'StepUp Fitness',category:'Health & Fitness',description:'Counts steps, tracks runs on a map and syncs with your smartwatch.',perms:['ACTIVITY_RECOGNITION','BODY_SENSORS','ACCESS_FINE_LOCATION','BLUETOOTH_CONNECT','BLUETOOTH_SCAN','READ_CONTACTS','INTERNET'],unnecessary:['READ_CONTACTS'],justified:['ACTIVITY_RECOGNITION','BODY_SENSORS','ACCESS_FINE_LOCATION','BLUETOOTH_CONNECT','BLUETOOTH_SCAN','INTERNET'],either:[],level:'Moderate'},
+{id:'game',name:'Puzzle Blast',category:'Gaming',description:'Offline puzzle game with daily levels and online leaderboards.',perms:['INTERNET','ACCESS_NETWORK_STATE','VIBRATE','READ_PHONE_STATE','ACCESS_FINE_LOCATION','READ_CONTACTS'],unnecessary:['READ_PHONE_STATE','ACCESS_FINE_LOCATION','READ_CONTACTS'],justified:['INTERNET','ACCESS_NETWORK_STATE','VIBRATE'],either:[],level:'High'},
+{id:'music',name:'BeatBox Music',category:'Music & Audio',description:'Plays your local music library and streams playlists to Bluetooth speakers.',perms:['READ_MEDIA_AUDIO','BLUETOOTH_CONNECT','FOREGROUND_SERVICE','FOREGROUND_SERVICE_MEDIA_PLAYBACK','INTERNET','CAMERA','READ_CALL_LOG'],unnecessary:['CAMERA','READ_CALL_LOG'],justified:['READ_MEDIA_AUDIO','BLUETOOTH_CONNECT','FOREGROUND_SERVICE','FOREGROUND_SERVICE_MEDIA_PLAYBACK','INTERNET'],either:[],level:'High'},
+{id:'shop',name:'FreshCart',category:'Shopping',description:'Order groceries for home delivery and scan barcodes to add items to your cart.',perms:['INTERNET','CAMERA','ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION','READ_SMS','POST_NOTIFICATIONS'],unnecessary:['READ_SMS'],justified:['INTERNET','CAMERA','POST_NOTIFICATIONS'],either:['ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION'],level:'High'},
+{id:'wall',name:'Neon Wallpapers',category:'Personalization',description:'Free HD wallpapers updated daily.',perms:['INTERNET','SET_WALLPAPER','SYSTEM_ALERT_WINDOW','REQUEST_INSTALL_PACKAGES','RECEIVE_BOOT_COMPLETED'],service:'BIND_ACCESSIBILITY_SERVICE',unnecessary:['SYSTEM_ALERT_WINDOW','REQUEST_INSTALL_PACKAGES','RECEIVE_BOOT_COMPLETED','BIND_ACCESSIBILITY_SERVICE'],justified:['INTERNET','SET_WALLPAPER'],either:[],level:'Critical'},
+{id:'chat',name:'TalkNow Messenger',category:'Communication',description:'Encrypted chat, voice and video calls with your contacts.',perms:['INTERNET','CAMERA','RECORD_AUDIO','READ_CONTACTS','READ_MEDIA_IMAGES','POST_NOTIFICATIONS','BLUETOOTH_CONNECT','USE_FULL_SCREEN_INTENT'],unnecessary:[],justified:['INTERNET','CAMERA','RECORD_AUDIO','READ_CONTACTS','READ_MEDIA_IMAGES','POST_NOTIFICATIONS','BLUETOOTH_CONNECT','USE_FULL_SCREEN_INTENT'],either:[],level:'Moderate'}];
+function manifestFor(tc){const pkg='com.example.'+tc.id;return `<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="${pkg}">
+${tc.perms.map(p=>`    <uses-permission android:name="android.permission.${p}" />`).join('\n')}
+    <application android:label="${tc.name}">
+        <activity android:name=".MainActivity" android:exported="true" />${tc.service?`
+        <service android:name=".HelperService"
+            android:permission="android.permission.${tc.service}"
+            android:exported="false" />`:''}
+    </application>
+</manifest>`}
+</script>
+<script id="i18n">/* ================= TRANSLATIONS (UI only; the engine is unchanged) ================= */
+const I18N={
+en:{
+ tag:'Android permission analyzer',nav_home:'Home',nav_new:'Check an app',nav_res:'Results',nav_eval:'Evaluation',nav_about:'How it works',
+ lang_btn:'عربي',theme_dark:'Dark mode',theme_light:'Light mode',
+ h_badge:'Android · AI-assisted · Free',h_title:'Is this app asking for more than it needs?',
+ h_sub:'Give PermiGuard an Android app’s permission file. In seconds it shows which permissions the app doesn’t need, how risky they are, and what to do about it.',
+ h_cta:'Check an app',h_demo:'See an example',
+ how_t:'Three steps, no expertise needed',s1_t:'Describe the app',s1_d:'Its name, type and one sentence about what it does.',s2_t:'Add its permissions',s2_d:'Upload or paste the app’s AndroidManifest.xml file.',s3_t:'Get a clear answer',s3_d:'A risk score, the permissions it doesn’t need, and how to fix them.',
+ ex_t:'Or try a ready-made example',ex_go:'Check',
+ lim_short:'PermiGuard reads the permissions an app declares. It doesn’t run the app and can’t prove an app is malicious.',
+ last_t:'Your last check',last_open:'Open results',
+ mock_t:'Calculator app',mock_need:'Needed',mock_not:'Not needed',
+ f_title:'Check an app',f_quick:'In a hurry? Pick an example:',
+ f_s1:'What’s the app?',f_name:'App name',f_name_ph:'e.g. Calculator Pro',f_cat:'Type of app',f_desc:'What does it do? One sentence is enough.',f_desc_ph:'e.g. Scan QR codes with the camera and open links.',f_desc_help:'PermiGuard compares each permission with this description.',
+ f_s2:'Add its permissions',f_up:'Upload file',f_paste:'Paste text',f_drop:'Drop AndroidManifest.xml here',f_drop2:'or click to choose a file',f_paste_help:'Paste the full manifest, or just permission names, one per line.',f_tpl:'Insert a template',
+ f_found:'{n} permissions found',f_found1:'1 permission found',f_none:'No permissions found yet',f_loaded:'Loaded {f}',
+ f_s3:'How deep should we look?',m_quick:'Quick check',m_quick_d:'Built-in rules. Instant.',m_ai:'Smart check',m_ai_d:'Rules + Claude AI reads the description. About 15 seconds.',m_ai_na:'Not available in this view.',
+ f_go:'Analyze',f_clear:'Clear',f_ai_wait:'Claude is reviewing {n} permissions…',f_ai_fail:'The AI was unavailable, so these are rules-only results.',
+ e_empty:'Paste the manifest or upload the file first.',e_none:'No permissions were found in this file.',e_xml:'This isn’t valid XML. Check the file and try again.',e_root:'This doesn’t look like an AndroidManifest.xml (the main element must be <manifest>).',e_entry:'Some lines aren’t permission names. Paste a manifest or one name per line.',e_big:'This file is larger than 1 MB. Is it really a manifest?',e_read:'The file couldn’t be read.',
+ r_empty_t:'No results yet',r_empty_d:'Check an app first, or try one of the examples.',r_empty_btn:'Check an app',
+ r_dl:'Download report',r_copy:'Copy',r_again:'Check another app',r_mode_rules:'Quick check',r_mode_ai:'Smart check · AI',
+ r_out:'out of 100',r_risk:'{l} risk',
+ v_bad:'{app} asks for {n} permissions it probably doesn’t need.',v_bad1:'{app} asks for {n} permission it probably doesn’t need.',v_good:'Every permission {app} asks for fits what it does.',
+ v_why_bad:'The biggest reason: {p}.',v_why_good:'The score comes from how sensitive its needed permissions are.',
+ p_need:'Needed',p_maybe:'Maybe needed',p_not:'Not needed',
+ todo_t:'What to do',todo_more:'Show {n} more',todo_less:'Show less',todo_none:'Nothing to change. The permissions match what the app does.',ai_sugg:'Claude’s suggestions',
+ con_t:'Main concerns',con_none:'No concerning permissions or combinations.',con_why:'Why it matters',con_risk:'What could happen',con_pts:'+{v} points to the score',con_combo:'Combination',con_info:'Also seen, but not counted because every permission in it is needed: {list}.',
+ all_t:'All permissions',f_all:'All',
+ d_grants:'What it gives access to',d_need:'Why it’s needed',d_ctx:'When it would be justified',d_not:'Why it looks unnecessary',d_risk:'Security and privacy risk',d_calc:'How its risk is calculated',d_prot:'Protection level',d_sdk:'Only requested up to Android API {v}.',d_unknown:'Not in the knowledge base. Review it manually.',
+ sens:'Sensitivity',impact:'Score impact',
+ calc_t:'How the score was calculated',calc_drv:'Biggest contributors',calc_parts:'Score parts',calc_cap:'The raw total ({v}) is capped at 100.',
+ part0:'Highest permission risk',part1:'Unnecessary permissions',part2:'Context-dependent permissions',part3:'Risky combinations',
+ cmp_t:'Quick check vs Smart check (AI)',cmp_sub:'Two independent judgements of the same permissions',cmp_rules:'Rules only',cmp_ai:'Rules + Claude (this page)',cmp_same:'classified the same',cmp_unn:'{n} not needed',cmp_agree:'Both agree on every permission.',
+ cmp_p:'Permission',cmp_r:'Rules say',cmp_c:'Claude says',cmp_w:'Why they differ',cmp_w1:'Claude found a reason in the app’s context that the rules missed.',cmp_w2:'Claude thinks the description doesn’t support it, though the rules matched a category or keyword.',cmp_w3:'Both see a link; they differ on how certain it is.',
+ ai_label:'AI-generated',ai_vary:'AI answers can vary. Double-check before acting.',
+ warn:'Based on the permissions the app declares. PermiGuard doesn’t run the app, can’t prove it uses this data, and can’t say whether it is malicious.',
+ copied:'Copied.',clip_block:'The browser blocked the clipboard.',dl_ok:'Saved as {f}. Open it and print to PDF if needed.',dl_no:'The download was cancelled or blocked. Use Copy instead.',
+ ev_t:'Test & evaluation',ev_sub:'12 simulated apps with known answers. Run the quick check, then the smart check, and compare.',ev_run_r:'Run quick check',ev_run_a:'Run smart check (AI)',ev_done_r:'Quick check: 12 apps analysed.',ev_done_a:'Smart check: done.',ev_wait:'Claude is reviewing {a} ({i}/12)…',ev_rate:'Rate-limited, waiting 30 s…',ev_noai:'Claude isn’t available in this view.',ev_denied:'Permission to use Claude wasn’t granted.',
+ ev_none:'Run a check to see the results.',ev_metric:'Metric',m_acc:'Detection accuracy',m_pre:'Precision',m_rec:'Recall',m_f1:'F1 score',m_cnt:'Correct / false alarms / missed',m_rx:'Risk level exactly right',m_rn:'Risk level within one step',m_rq:'Recommendation quality (1–5)',m_rq_none:'Rate the cases below',m_rq_v:'{v} from {n} rated cases',
+ ev_note:'Scored on {a} permissions with a clear answer. {b} debatable permissions are not scored.',
+ ev_cases:'Each app',ev_cases_d:'Correct = caught; False alarm = flagged but needed; Missed = should have been flagged. Rate each app’s recommendations from 1 to 5.',
+ c_app:'App',c_exp:'Should be flagged',c_mode:'Check',c_ok:'Correct',c_fp:'False alarm',c_fn:'Missed',c_risk:'Risk (expected → got)',c_rate:'Rating',c_notrun:'not run',c_rate_ph:'rate',ev_copy:'Copy results (JSON)',
+ ab_t:'How PermiGuard works',ab_what:'What it does',ab_what_d:'It reads the permissions in an Android app’s AndroidManifest.xml file and judges whether each one fits what the app says it does. It then scores the overall risk and suggests how to reduce it.',
+ ab_steps:'The five steps',ab_1:'Read the file: extract every declared permission, including special services such as Accessibility. Invalid files are rejected with a clear message.',ab_2:'Look it up: a knowledge base of about 70 Android permissions gives each one a protection level, what it grants, and a sensitivity from 0 to 100.',ab_3:'Compare with the app: each permission is checked against what this type of app normally needs and against words in its description, giving Needed, Maybe needed or Not needed.',ab_4:'Spot dangerous pairs: 13 patterns where permissions are riskier together, such as reading SMS + internet.',ab_5:'Score and advise: an open formula produces the 0–100 score, and each problem comes with a recommendation and its reason. In Smart check, Claude re-judges relevance and the score is recalculated.',
+ ab_terms:'Three words to know',ab_sens:'Sensitive: gives access to private data or powerful device functions.',ab_unn:'Not needed: unrelated to what the app says it does.',ab_risky:'Risky: creates real exposure once relevance is considered. A permission can be sensitive and still needed, such as CAMERA in a camera app.',
+ ab_score:'The score formula',ab_lim:'Limitations',ab_l1:'It reads declared permissions only, not what the app actually does when running.',ab_l2:'A flagged permission means “needs a justification”, not proof of abuse.',ab_l3:'A real feature that the description doesn’t mention will be flagged.',ab_l4:'AI judgements can vary between runs.',ab_src:'Sources',
+ rep_title:'Android permission security report',rep_gen:'Generated by PermiGuard',rep_info:'Application information',rep_overall:'Overall assessment',rep_perms:'Permissions and risk',rep_unn:'Probably not needed',rep_conc:'Security and privacy concerns',rep_recs:'Recommended actions',rep_ai:'AI assessment (Claude, AI-generated)',rep_lim:'Limitations',rep_none:'None',
+ name:'Name',category:'Type',description:'Description',package:'Package',mode:'Check',date:'Date'
+},
+ar:{
+ tag:'محلل أذونات تطبيقات أندرويد',nav_home:'الرئيسية',nav_new:'فحص تطبيق',nav_res:'النتائج',nav_eval:'التقييم',nav_about:'آلية العمل',
+ lang_btn:'English',theme_dark:'الوضع الداكن',theme_light:'الوضع الفاتح',
+ h_badge:'أندرويد · بمساعدة الذكاء الاصطناعي · مجاني',h_title:'هل يطلب التطبيق أذونات تفوق حاجته؟',
+ h_sub:'ارفع ملف أذونات تطبيق أندرويد، وسيعرض لك PermiGuard خلال ثوانٍ الأذونات التي لا يحتاجها التطبيق، ومدى خطورتها، والإجراءات المقترحة لمعالجتها.',
+ h_cta:'فحص تطبيق',h_demo:'عرض مثال',
+ how_t:'ثلاث خطوات، دون الحاجة إلى خبرة',s1_t:'عرّف بالتطبيق',s1_d:'اسمه ونوعه وجملة واحدة تصف وظيفته.',s2_t:'أضف أذوناته',s2_d:'ارفع ملف AndroidManifest.xml أو الصق محتواه.',s3_t:'احصل على نتيجة واضحة',s3_d:'درجة للخطورة، والأذونات غير الضرورية، وطريقة معالجتها.',
+ ex_t:'أو جرّب أحد الأمثلة الجاهزة',ex_go:'افحص',
+ lim_short:'يحلل PermiGuard الأذونات المعلنة في التطبيق فقط، ولا يشغّل التطبيق، ولا يمكنه إثبات أنه ضار.',
+ last_t:'آخر فحص',last_open:'عرض النتائج',
+ mock_t:'تطبيق آلة حاسبة',mock_need:'ضروري',mock_not:'غير ضروري',
+ f_title:'فحص تطبيق',f_quick:'لاختصار الوقت، اختر مثالًا:',
+ f_s1:'ما التطبيق؟',f_name:'اسم التطبيق',f_name_ph:'مثال: Calculator Pro',f_cat:'نوع التطبيق',f_desc:'ما وظيفة التطبيق؟ تكفي جملة واحدة.',f_desc_ph:'مثال: يقرأ رموز QR باستخدام الكاميرا ويفتح الروابط.',f_desc_help:'يقارن PermiGuard كل إذن بهذا الوصف.',
+ f_s2:'أضف أذونات التطبيق',f_up:'رفع ملف',f_paste:'لصق نص',f_drop:'اسحب ملف AndroidManifest.xml وأفلته هنا',f_drop2:'أو انقر لاختيار ملف',f_paste_help:'الصق محتوى الملف كاملًا، أو أسماء الأذونات فقط، كل اسم في سطر.',f_tpl:'إدراج نموذج',
+ f_found:'تم العثور على {n} أذونات',f_found1:'تم العثور على إذن واحد',f_none:'لم يُعثر على أذونات بعد',f_loaded:'تم تحميل {f}',
+ f_s3:'اختر نوع الفحص',m_quick:'فحص سريع',m_quick_d:'قواعد مدمجة، ونتيجة فورية.',m_ai:'فحص ذكي',m_ai_d:'القواعد مع قراءة Claude للوصف، ويستغرق نحو 15 ثانية.',m_ai_na:'غير متاح في هذا العرض.',
+ f_go:'تحليل',f_clear:'مسح',f_ai_wait:'يراجع Claude {n} أذونات…',f_ai_fail:'تعذّر الوصول إلى الذكاء الاصطناعي، لذا تُعرض نتائج القواعد فقط.',
+ e_empty:'الصق محتوى الملف أو ارفعه أولًا.',e_none:'لم يُعثر على أي أذونات في هذا الملف.',e_xml:'الملف ليس بصيغة XML صحيحة. تحقق منه وحاول مرة أخرى.',e_root:'لا يبدو أن هذا الملف هو AndroidManifest.xml (يجب أن يكون العنصر الرئيسي <manifest>).',e_entry:'بعض الأسطر ليست أسماء أذونات. الصق ملفًا كاملًا أو اسم إذن واحد في كل سطر.',e_big:'حجم الملف أكبر من 1 ميغابايت. هل هو فعلًا ملف أذونات؟',e_read:'تعذّرت قراءة الملف.',
+ r_empty_t:'لا توجد نتائج بعد',r_empty_d:'افحص تطبيقًا أولًا، أو جرّب أحد الأمثلة الجاهزة.',r_empty_btn:'فحص تطبيق',
+ r_dl:'تنزيل التقرير',r_copy:'نسخ',r_again:'فحص تطبيق آخر',r_mode_rules:'فحص سريع',r_mode_ai:'فحص ذكي · AI',
+ r_out:'من 100',r_risk:'خطورة {l}',
+ v_bad:'يطلب {app} {n} أذونات لا يحتاجها على الأرجح.',v_bad1:'يطلب {app} إذنًا واحدًا ({n}) لا يحتاجه على الأرجح.',v_good:'جميع الأذونات التي يطلبها {app} تتوافق مع وظيفته.',
+ v_why_bad:'السبب الأبرز: {p}.',v_why_good:'تعود الدرجة إلى حساسية الأذونات التي يحتاجها التطبيق فعلًا.',
+ p_need:'ضروري',p_maybe:'قد يكون ضروريًا',p_not:'غير ضروري',
+ todo_t:'الإجراءات المقترحة',todo_more:'عرض {n} إضافية',todo_less:'عرض أقل',todo_none:'لا يلزم أي تغيير؛ فالأذونات تتوافق مع وظيفة التطبيق.',ai_sugg:'مقترحات Claude',
+ con_t:'أبرز المخاطر',con_none:'لا توجد أذونات أو تركيبات مثيرة للقلق.',con_why:'سبب الأهمية',con_risk:'الخطر المحتمل',con_pts:'+{v} نقطة في الدرجة',con_combo:'تركيبة',con_info:'رُصدت أيضًا ولم تُحتسب، لأن جميع أذوناتها ضرورية: {list}.',
+ all_t:'جميع الأذونات',f_all:'الكل',
+ d_grants:'ما يتيحه الإذن',d_need:'سبب الحاجة إليه',d_ctx:'متى يكون مبررًا',d_not:'سبب عدّه غير ضروري',d_risk:'الخطر على الأمان والخصوصية',d_calc:'طريقة حساب الخطورة',d_prot:'مستوى الحماية',d_sdk:'مطلوب فقط حتى الإصدار API {v} من أندرويد.',d_unknown:'غير موجود في قاعدة المعرفة، ويُنصح بمراجعته يدويًا.',
+ sens:'الحساسية',impact:'الأثر في الدرجة',
+ calc_t:'طريقة حساب الدرجة',calc_drv:'أكثر العناصر رفعًا للدرجة',calc_parts:'مكونات الدرجة',calc_cap:'المجموع الأصلي ({v}) حُدّ بالقيمة القصوى 100.',
+ part0:'أعلى خطورة لإذن منفرد',part1:'الأذونات غير الضرورية',part2:'الأذونات المرتبطة بالسياق',part3:'التركيبات الخطرة',
+ cmp_t:'الفحص السريع مقارنةً بالفحص الذكي (AI)',cmp_sub:'حكمان مستقلان على الأذونات نفسها',cmp_rules:'القواعد فقط',cmp_ai:'القواعد مع Claude (هذه الصفحة)',cmp_same:'تصنيف متطابق',cmp_unn:'{n} غير ضرورية',cmp_agree:'يتفق الأسلوبان على جميع الأذونات.',
+ cmp_p:'الإذن',cmp_r:'حكم القواعد',cmp_c:'حكم Claude',cmp_w:'سبب الاختلاف',cmp_w1:'وجد Claude مبررًا في سياق التطبيق لم تلتقطه القواعد.',cmp_w2:'يرى Claude أن الوصف لا يدعم هذا الإذن، رغم مطابقة القواعد للتصنيف أو لإحدى الكلمات.',cmp_w3:'يرى كلاهما صلةً بالتطبيق، لكنهما يختلفان في درجة التأكد.',
+ ai_label:'من إنتاج الذكاء الاصطناعي',ai_vary:'قد تختلف إجابات الذكاء الاصطناعي من مرة لأخرى؛ يُرجى التحقق منها قبل الاعتماد عليها.',
+ warn:'تستند النتيجة إلى الأذونات المعلنة في التطبيق. لا يشغّل PermiGuard التطبيق، ولا يمكنه إثبات استخدامه لهذه البيانات أو الحكم بأنه ضار.',
+ copied:'تم النسخ.',clip_block:'منع المتصفح الوصول إلى الحافظة.',dl_ok:'حُفظ الملف باسم {f}. يمكنك فتحه وطباعته بصيغة PDF عند الحاجة.',dl_no:'أُلغي التنزيل أو مُنع. استخدم خيار النسخ بدلًا منه.',
+ ev_t:'الاختبار والتقييم',ev_sub:'اثنا عشر تطبيقًا تجريبيًا معروفة الإجابات الصحيحة. شغّل الفحص السريع، ثم الفحص الذكي، وقارن بين النتائج.',ev_run_r:'تشغيل الفحص السريع',ev_run_a:'تشغيل الفحص الذكي (AI)',ev_done_r:'الفحص السريع: اكتمل تحليل 12 تطبيقًا.',ev_done_a:'الفحص الذكي: اكتمل.',ev_wait:'يراجع Claude تطبيق {a} ({i}/12)…',ev_rate:'تم بلوغ حد الطلبات، جارٍ الانتظار 30 ثانية…',ev_noai:'Claude غير متاح في هذا العرض.',ev_denied:'لم يُمنح إذن استخدام Claude.',
+ ev_none:'شغّل أحد الفحوصات لعرض النتائج.',ev_metric:'المعيار',m_acc:'دقة الاكتشاف',m_pre:'الدقة (Precision)',m_rec:'الاستدعاء (Recall)',m_f1:'مقياس F1',m_cnt:'صحيح / إنذار خاطئ / فائت',m_rx:'مستوى الخطورة مطابق تمامًا',m_rn:'مستوى الخطورة ضمن درجة واحدة',m_rq:'جودة التوصيات (1–5)',m_rq_none:'قيّم الحالات أدناه',m_rq_v:'{v} من {n} حالات مقيّمة',
+ ev_note:'احتُسب التقييم على {a} إذنًا إجاباتها واضحة، واستُبعدت {b} أذونات قابلة للنقاش.',
+ ev_cases:'نتائج كل تطبيق',ev_cases_d:'صحيح: اكتُشف كما ينبغي. إنذار خاطئ: عُلّم وهو ضروري. فائت: كان ينبغي تعليمه. قيّم توصيات كل تطبيق من 1 إلى 5.',
+ c_app:'التطبيق',c_exp:'المتوقع تعليمه',c_mode:'الفحص',c_ok:'صحيح',c_fp:'إنذار خاطئ',c_fn:'فائت',c_risk:'الخطورة (المتوقعة ← الناتجة)',c_rate:'التقييم',c_notrun:'لم يُشغَّل',c_rate_ph:'قيّم',ev_copy:'نسخ النتائج (JSON)',
+ ab_t:'آلية عمل PermiGuard',ab_what:'وظيفة الأداة',ab_what_d:'تقرأ الأداة الأذونات الواردة في ملف AndroidManifest.xml لتطبيق أندرويد، وتحكم على مدى توافق كل إذن مع وظيفة التطبيق المعلنة، ثم تحسب درجة الخطورة الإجمالية وتقترح طرق خفضها.',
+ ab_steps:'الخطوات الخمس',ab_1:'قراءة الملف: استخراج جميع الأذونات المعلنة، بما فيها الخدمات الخاصة مثل Accessibility، مع رفض الملفات غير الصالحة برسالة واضحة.',ab_2:'الرجوع إلى قاعدة المعرفة: تضم نحو 70 إذنًا من أذونات أندرويد، ولكل إذن مستوى حماية، ووصف لما يتيحه، ودرجة حساسية من 0 إلى 100.',ab_3:'المقارنة بالتطبيق: يُقارَن كل إذن بما يحتاجه هذا النوع من التطبيقات عادةً وبكلمات الوصف، فيُصنَّف إلى: ضروري، أو قد يكون ضروريًا، أو غير ضروري.',ab_4:'رصد التركيبات الخطرة: ثلاثة عشر نمطًا تزداد فيها الخطورة عند اجتماع الأذونات، مثل قراءة الرسائل مع الوصول إلى الإنترنت.',ab_5:'الحساب والتوصية: معادلة معلنة تُنتج درجة من 0 إلى 100، وتُرفق بكل مشكلة توصية مع سببها. وفي الفحص الذكي، يعيد Claude الحكم على كل إذن وتُحسب الدرجة من جديد.',
+ ab_terms:'ثلاثة مصطلحات أساسية',ab_sens:'إذن حساس: يتيح الوصول إلى بيانات خاصة أو إلى وظائف قوية في الجهاز.',ab_unn:'إذن غير ضروري: لا صلة له بالوظيفة المعلنة للتطبيق.',ab_risky:'إذن خطر: يُحدث انكشافًا فعليًا بعد مراعاة صلته بالتطبيق. وقد يكون الإذن حساسًا وضروريًا في آنٍ واحد، مثل إذن الكاميرا في تطبيق للتصوير.',
+ ab_score:'معادلة الدرجة',ab_lim:'حدود الأداة',ab_l1:'تقرأ الأذونات المعلنة فقط، لا سلوك التطبيق أثناء التشغيل.',ab_l2:'تعليم إذنٍ ما يعني أنه يحتاج إلى مبرر، وليس دليلًا على إساءة الاستخدام.',ab_l3:'إذا كانت هناك ميزة حقيقية لم يذكرها الوصف، فسيُعلَّم الإذن المرتبط بها.',ab_l4:'قد تختلف أحكام الذكاء الاصطناعي من تشغيل لآخر.',ab_src:'المصادر',
+ rep_title:'تقرير أمان أذونات تطبيق أندرويد',rep_gen:'أُعدّ بواسطة PermiGuard',rep_info:'معلومات التطبيق',rep_overall:'التقييم العام',rep_perms:'الأذونات ومستوى الخطورة',rep_unn:'أذونات غير ضرورية على الأرجح',rep_conc:'مخاطر الأمان والخصوصية',rep_recs:'الإجراءات المقترحة',rep_ai:'تقييم الذكاء الاصطناعي (Claude)',rep_lim:'حدود التقرير',rep_none:'لا يوجد',
+ name:'الاسم',category:'النوع',description:'الوصف',package:'الحزمة',mode:'الفحص',date:'التاريخ'
+}};
+const LV={ar:{Low:'منخفضة',Medium:'متوسطة',Moderate:'متوسطة',High:'مرتفعة',Critical:'حرجة'}};
+const PRIO={ar:{High:'أولوية مرتفعة',Medium:'أولوية متوسطة',Low:'أولوية منخفضة'},en:{High:'High priority',Medium:'Medium priority',Low:'Low priority'}};
+const PROT={ar:{Normal:'عادية',Dangerous:'خطيرة',Special:'خاصة',Custom:'مخصصة',Unknown:'غير معروفة'}};
+const CAT_AR={'Social Media':'تواصل اجتماعي','Communication':'مراسلة واتصال','Camera & Photo':'كاميرا وصور','Gaming':'ألعاب','Navigation':'خرائط وتنقل','Shopping':'تسوق','Weather':'طقس','Utility':'أدوات','Health & Fitness':'صحة ولياقة','Music & Audio':'موسيقى وصوت','Finance & Banking':'مالية وبنوك','Productivity':'إنتاجية','Education':'تعليم','Personalization':'تخصيص','Other':'أخرى'};
+const GRP_AR={'Location':'الموقع','Camera & Microphone':'الكاميرا والميكروفون','Contacts & Accounts':'جهات الاتصال والحسابات','SMS & Calls':'الرسائل والمكالمات','Phone & Identity':'الهاتف والهوية','Storage & Media':'التخزين والوسائط','Calendar':'التقويم','Sensors & Activity':'الحساسات والنشاط','Connectivity':'الاتصال','System & Device':'النظام والجهاز','Background & Notifications':'الخلفية والإشعارات','App-defined':'من التطبيق','Unknown':'غير معروفة'};
+const LOWR='خطورته منخفضة.';
+const KB_AR={ACCESS_FINE_LOCATION:['الموقع الدقيق (GPS)','يكشف الموقع بدقة، بما في ذلك عنوان المنزل ومكان العمل وأنماط التنقل.'],ACCESS_COARSE_LOCATION:['الموقع التقريبي','يكشف المنطقة التي يوجد فيها المستخدم وأنماط تنقله.'],ACCESS_BACKGROUND_LOCATION:['الموقع أثناء إغلاق التطبيق','يتيح تتبع المستخدم باستمرار حتى عند عدم استخدامه للتطبيق.'],ACCESS_MEDIA_LOCATION:['بيانات الموقع داخل الصور','يكشف أماكن التقاط الصور، ومنها منزل المستخدم.'],
+CAMERA:['الكاميرا','يمكنه التقاط صور أو مقاطع فيديو للمستخدم ومحيطه.'],RECORD_AUDIO:['الميكروفون','يمكنه تسجيل المحادثات والأصوات المحيطة.'],FLASHLIGHT:['فلاش الكاميرا','خطورته شبه معدومة.'],
+READ_CONTACTS:['جهات الاتصال','يكشف أسماء وأرقام وعناوين بريد أشخاص لم يوافقوا على مشاركة بياناتهم.'],WRITE_CONTACTS:['تعديل جهات الاتصال','يمكنه تعديل جهات الاتصال أو حذفها.'],GET_ACCOUNTS:['الحسابات المسجلة على الجهاز','يكشف عناوين البريد الإلكتروني والحسابات المرتبطة.'],
+READ_SMS:['الرسائل النصية','يكشف الرسائل الخاصة ورموز التحقق لمرة واحدة (OTP).'],RECEIVE_SMS:['الرسائل الواردة','يمكنه اعتراض رموز التحقق فور وصولها.'],SEND_SMS:['إرسال الرسائل','يمكنه إرسال رسائل، بما فيها رسائل إلى أرقام مدفوعة، دون علم المستخدم.'],RECEIVE_MMS:['رسائل الوسائط الواردة','يمكنه قراءة رسائل الوسائط الواردة.'],READ_CALL_LOG:['سجل المكالمات','يكشف هوية من يتواصل معهم المستخدم، ووقت المكالمات ومدتها.'],WRITE_CALL_LOG:['تعديل سجل المكالمات','يمكنه تعديل سجل المكالمات أو مسحه.'],CALL_PHONE:['إجراء المكالمات','يمكنه الاتصال بأرقام، بما فيها الأرقام المدفوعة، دون تأكيد من المستخدم.'],PROCESS_OUTGOING_CALLS:['أرقام المكالمات الصادرة','يمكنه الاطلاع على الأرقام المطلوبة وإعادة توجيهها.'],ANSWER_PHONE_CALLS:['الرد على المكالمات','يمكنه الرد على المكالمات الواردة تلقائيًا.'],READ_PHONE_NUMBERS:['رقم هاتف الجهاز','يكشف رقم هاتف المستخدم.'],MANAGE_OWN_CALLS:['مكالمات الإنترنت داخل التطبيق','خطورته منخفضة، وتستخدمه تطبيقات الاتصال.'],USE_SIP:['مكالمات SIP عبر الإنترنت','يمكنه إجراء مكالمات عبر الإنترنت.'],
+READ_PHONE_STATE:['حالة الهاتف والمكالمات','قد يُستخدم لجمع معرّفات الجهاز ومعرفة أوقات المكالمات.'],
+READ_EXTERNAL_STORAGE:['ملفات التخزين المشترك (الصور والتنزيلات والمستندات)','يتيح وصولًا واسعًا إلى الملفات الشخصية في إصدارات أندرويد القديمة.'],WRITE_EXTERNAL_STORAGE:['الكتابة في التخزين المشترك','يمكنه تعديل الملفات أو إضافتها في إصدارات أندرويد القديمة.'],MANAGE_EXTERNAL_STORAGE:['جميع الملفات على الجهاز','يتيح وصولًا شبه كامل إلى ملفات المستخدم، وتقيّده سياسات Google Play.'],READ_MEDIA_IMAGES:['مكتبة الصور كاملة','يكشف جميع الصور، وقد تتضمن مستندات ووجوهًا ومواقع.'],READ_MEDIA_VIDEO:['مكتبة الفيديو كاملة','يكشف جميع مقاطع الفيديو على الجهاز.'],READ_MEDIA_AUDIO:['الملفات الصوتية','يكشف الملفات الموسيقية والتسجيلات الصوتية على الجهاز.'],READ_MEDIA_VISUAL_USER_SELECTED:['الصور التي يختارها المستخدم','يقتصر على ما يختاره المستخدم بنفسه.'],
+READ_CALENDAR:['أحداث التقويم','يكشف جدول المستخدم وتفاصيل اجتماعاته والمشاركين فيها.'],WRITE_CALENDAR:['تعديل التقويم','يمكنه إضافة الأحداث أو تعديلها أو حذفها.'],
+BODY_SENSORS:['معدل نبض القلب ومستشعرات الجسم','البيانات الصحية بالغة الحساسية.'],BODY_SENSORS_BACKGROUND:['مستشعرات الجسم أثناء إغلاق التطبيق','يتيح جمع البيانات الصحية بصورة مستمرة.'],ACTIVITY_RECOGNITION:['النشاط البدني (المشي، القيادة)','يكشف الروتين اليومي للمستخدم وتنقلاته.'],HIGH_SAMPLING_RATE_SENSORS:['مستشعرات الحركة عالية التردد','قد تُستخدم بيانات الحركة الدقيقة في تمييز الجهاز.'],
+BLUETOOTH_CONNECT:['أجهزة البلوتوث المقترنة','يمكنه التعرف على الأجهزة المقترنة والاتصال بها.'],BLUETOOTH_SCAN:['البحث عن أجهزة بلوتوث قريبة','قد يكشف البحث عن الأجهزة القريبة موقع المستخدم.'],BLUETOOTH_ADVERTISE:['الظهور للأجهزة القريبة','يجعل الجهاز قابلًا للاكتشاف من الآخرين.'],BLUETOOTH:['البلوتوث','خطورته منخفضة.'],BLUETOOTH_ADMIN:['إعدادات البلوتوث والبحث','قد يشير البحث عن الأجهزة إلى موقع المستخدم.'],NEARBY_WIFI_DEVICES:['أجهزة Wi-Fi القريبة','قد يكشف البحث عن الشبكات القريبة موقع المستخدم.'],NFC:['تقنية NFC','خطورته منخفضة ما لم يقترن بميزات الدفع.'],UWB_RANGING:['قياس المسافة بتقنية UWB','يقيس المسافة إلى الأجهزة القريبة بدقة عالية.'],ACCESS_WIFI_STATE:['حالة شبكة Wi-Fi','خطورته منخفضة.'],CHANGE_WIFI_STATE:['تغيير إعدادات Wi-Fi','يمكنه الاتصال بالشبكات أو قطع الاتصال بها.'],INTERNET:['الإنترنت','لازم لإرسال البيانات خارج الجهاز، وخطورته منفردًا منخفضة.'],ACCESS_NETWORK_STATE:['حالة الشبكة','خطورته منخفضة.'],CHANGE_NETWORK_STATE:['تغيير إعدادات الشبكة','خطورته منخفضة.'],
+SYSTEM_ALERT_WINDOW:['الظهور فوق التطبيقات الأخرى','قد يُستخدم لعرض شاشات دخول مزيفة أو لخداع المستخدم بالنقر.'],BIND_ACCESSIBILITY_SERVICE:['خدمة إمكانية الوصول','يمكنه قراءة كل ما يظهر على الشاشة والتصرف نيابةً عن المستخدم، وهو أسلوب شائع لدى البرمجيات الضارة.'],BIND_DEVICE_ADMIN:['صلاحيات مسؤول الجهاز','يمكنه قفل الجهاز أو مسحه ومنع إزالة التطبيق.'],BIND_NOTIFICATION_LISTENER_SERVICE:['جميع الإشعارات','يمكنه قراءة معاينات الرسائل ورموز التحقق الواردة من التطبيقات الأخرى.'],REQUEST_INSTALL_PACKAGES:['تثبيت تطبيقات أخرى','يمكنه تنزيل تطبيقات إضافية وتثبيتها.'],REQUEST_DELETE_PACKAGES:['طلب إزالة التطبيقات','يمكنه مطالبة المستخدم بإزالة تطبيقات أخرى.'],QUERY_ALL_PACKAGES:['قائمة التطبيقات المثبتة','تكشف التطبيقات المثبتة اهتمامات المستخدم وحالته الصحية وشؤونه المالية.'],WRITE_SETTINGS:['إعدادات النظام','يمكنه تغيير إعدادات الجهاز العامة.'],PACKAGE_USAGE_STATS:['سجل استخدام التطبيقات','يكشف التطبيقات التي يستخدمها المستخدم وأوقات استخدامها.'],REQUEST_IGNORE_BATTERY_OPTIMIZATIONS:['الاستثناء من تحسين البطارية','يتيح للتطبيق العمل في الخلفية باستمرار.'],DISABLE_KEYGUARD:['تعطيل قفل الشاشة','يُضعف حماية قفل الجهاز.'],KILL_BACKGROUND_PROCESSES:['إيقاف التطبيقات الأخرى','خطورته منخفضة.'],SET_WALLPAPER:['تغيير الخلفية','خطورته شبه معدومة.'],SET_WALLPAPER_HINTS:['أبعاد الخلفية','خطورته شبه معدومة.'],USE_BIOMETRIC:['نافذة التحقق بالبصمة','خطورته منخفضة، إذ لا يتلقى التطبيق بيانات البصمة نفسها.'],USE_FINGERPRINT:['التحقق بالبصمة (قديم)','خطورته منخفضة.'],
+WAKE_LOCK:['إبقاء الجهاز نشطًا','خطورته منخفضة.'],VIBRATE:['الاهتزاز','خطورته شبه معدومة.'],POST_NOTIFICATIONS:['عرض الإشعارات','قد تُستخدم الإشعارات لأغراض مزعجة.'],FOREGROUND_SERVICE:['الخدمات في المقدمة','خطورته منخفضة، وتظهر بإشعار واضح.'],FOREGROUND_SERVICE_LOCATION:['خدمة الموقع في المقدمة','خطورته منفردًا منخفضة.'],FOREGROUND_SERVICE_MEDIA_PLAYBACK:['خدمة تشغيل الوسائط','خطورته منخفضة.'],FOREGROUND_SERVICE_HEALTH:['الخدمة الصحية في المقدمة','خطورته منفردًا منخفضة.'],FOREGROUND_SERVICE_CAMERA:['خدمة الكاميرا في المقدمة','خطورته منفردًا منخفضة.'],FOREGROUND_SERVICE_MICROPHONE:['خدمة الميكروفون في المقدمة','خطورته منفردًا منخفضة.'],FOREGROUND_SERVICE_DATA_SYNC:['خدمة مزامنة البيانات','خطورته منخفضة.'],RECEIVE_BOOT_COMPLETED:['التشغيل بعد إعادة تشغيل الجهاز','يتيح للتطبيق العمل دون أن يفتحه المستخدم.'],SCHEDULE_EXACT_ALARM:['التنبيهات الدقيقة','خطورته منخفضة.'],USE_EXACT_ALARM:['التنبيهات الدقيقة','خطورته منخفضة.'],USE_FULL_SCREEN_INTENT:['التنبيهات بملء الشاشة','يمكنه تغطية الشاشة لعرض المكالمات أو التنبيهات.']};
+const COMBO_AR=[['الميكروفون مع الإنترنت','قد تُرسَل التسجيلات الصوتية إلى خارج الجهاز.'],['الموقع الدقيق مع الإنترنت','قد يُرفع سجل التنقلات ويُستخدم لبناء ملف عن تحركات المستخدم.'],['تتبع مستمر في الخلفية','يعمل مع بدء تشغيل الجهاز، ويمكنه تتبع الموقع أثناء إغلاق التطبيق.'],['الرسائل مع الإنترنت','قد تُعترض رموز التحقق والرسائل الخاصة وتُعاد إرسالها.'],['التحكم الكامل في الرسائل','يتيح اجتماع قراءة الرسائل وإرسالها الاحتيالَ عبر الرسائل المدفوعة أو تمريرَ رموز التحقق.'],['جهات الاتصال مع الإنترنت','قد يُرفع دفتر العناوين، وهو بيانات تخص أشخاصًا آخرين.'],['سجل المكالمات مع جهات الاتصال','يرسمان معًا شبكة علاقات المستخدم: مع من يتواصل، ومتى، وكم مرة.'],['الكاميرا والميكروفون والموقع','تعطي مجتمعةً صورة كاملة عن مكان المستخدم وما يدور حوله.'],['الظهور فوق التطبيقات مع إمكانية الوصول','نمط معروف لدى أحصنة طروادة المصرفية: شاشات مزيفة مع قراءة الواجهة والتحكم فيها.'],['تثبيت التطبيقات مع الإنترنت','يمكن للتطبيق تنزيل تطبيقات أخرى وتثبيتها.'],['هوية الهاتف مع الإنترنت','قد تُجمع معرّفات الجهاز ورقم الهاتف لأغراض التتبع.'],['الإشعارات مع الإنترنت','قد تُرسَل نصوص الإشعارات الواردة من التطبيقات الأخرى، كالرسائل ورموز التحقق.'],['التشغيل التلقائي مع الالتقاط','يعمل بعد إعادة تشغيل الجهاز مع إمكانية الوصول إلى الكاميرا أو الميكروفون.']];
+const COMBO_ST={en:{u:'It includes a permission the app doesn’t need.',c:'It includes a permission that is only sometimes justified.',e:'Every permission in it is needed.'},ar:{u:'تتضمن إذنًا لا يحتاجه التطبيق.',c:'تتضمن إذنًا لا يكون مبررًا إلا في بعض الحالات.',e:'جميع أذوناتها ضرورية.'}};
+const REL_TXT={en:{base:'Standard low-impact permission used by most apps.',kw:'The description mentions “{w}”, which needs this access.',cat:'Commonly needed by {c} apps.',ctx:'Some {c} apps use this for an optional feature, but the description doesn’t confirm one.',none:'Neither the app type ({c}) nor its description explains a need for this.'},
+ ar:{base:'إذن قياسي منخفض الخطورة تستخدمه معظم التطبيقات.',kw:'يذكر الوصف «{w}»، وهو ما يتطلب هذا الإذن.',cat:'تحتاجه عادةً تطبيقات فئة «{c}».',ctx:'تستخدمه بعض تطبيقات فئة «{c}» لميزة اختيارية، لكن الوصف لا يؤكد وجودها.',none:'لا تبرر فئة التطبيق («{c}») ولا وصفه الحاجة إلى هذا الإذن.'}};
+const REC_TXT={en:{remove:['Remove {p}','{app} is a {c} app and nothing it does needs {d}. Removing it reduces what could be misused (least privilege) and avoids Google Play policy issues.'],coarse:['Use approximate location instead','A {c} app usually works fine at city or neighbourhood level, so ACCESS_COARSE_LOCATION gives the same features with less tracking.'],bg:['Avoid background location unless a core feature needs it','It allows tracking while the app is closed. Ask only after normal location access, for a named feature, with a clear explanation; Google Play requires a justification.'],legacy:['Limit old storage permissions','Broad storage access is obsolete from Android 13. Add maxSdkVersion and use READ_MEDIA_* or the Photo Picker.'],mes:['Replace all-files access','Google Play restricts it. The Storage Access Framework lets users grant access to specific files only.'],power:['Justify or remove {p}','A powerful capability often abused by malware. Keep it only if it’s a core, clearly disclosed feature.'],ctx:['Ask for {p} only when its feature is used','It may be justified for an optional feature. Ask when that feature opens, explain why, and keep the app working if the user says no.'],general:['Ask for sensitive permissions at the right moment','Asking when the feature is used, with a short explanation, makes the purpose clear and avoids unnecessary grants.']},
+ ar:{remove:['إزالة {p}','{app} تطبيق من فئة «{c}»، ولا تتطلب أيٌّ من وظائفه الوصول إلى {d}. تقلل إزالة هذا الإذن مما يمكن إساءة استخدامه (مبدأ الحد الأدنى من الصلاحيات)، وتجنّب مخالفة سياسات Google Play.'],coarse:['استخدام الموقع التقريبي بدلًا من الدقيق','يكفي تطبيقات فئة «{c}» عادةً تحديد الموقع على مستوى المدينة أو الحي، لذا يقدم ACCESS_COARSE_LOCATION الميزات نفسها مع قدر أقل من التتبع.'],bg:['تجنّب طلب الموقع في الخلفية ما لم تتطلبه ميزة أساسية','يتيح هذا الإذن التتبع أثناء إغلاق التطبيق. يُطلب فقط بعد إذن الموقع العادي، ولميزة محددة، مع شرح واضح، وتشترط Google Play تقديم مبرر له.'],legacy:['تقييد أذونات التخزين القديمة','أصبح الوصول الواسع إلى التخزين متقادمًا منذ أندرويد 13. أضف السمة maxSdkVersion، واستخدم أذونات READ_MEDIA_* أو أداة Photo Picker.'],mes:['استبدال إذن الوصول إلى جميع الملفات','تقيّد Google Play هذا الإذن. ويتيح إطار Storage Access Framework للمستخدم منح الوصول إلى ملفات محددة فقط.'],power:['تبرير {p} أو إزالته','قدرة قوية تستغلها البرمجيات الضارة كثيرًا. لا يُبقى عليها إلا إذا كانت ميزة أساسية ومعلنة بوضوح.'],ctx:['طلب {p} عند استخدام الميزة المرتبطة به فقط','قد يكون مبررًا لميزة اختيارية. يُطلب عند فتح تلك الميزة مع توضيح السبب، ويجب أن يستمر التطبيق في العمل إذا رفض المستخدم.'],general:['طلب الأذونات الحساسة في الوقت المناسب','يوضح طلب الإذن عند استخدام الميزة، مع شرح موجز، الغرضَ منه ويقلل الموافقات غير الضرورية.']}};
+const ALT_TXT={en:{READ_SMS:'For verification codes, the SMS Retriever or SMS User Consent API needs no SMS permission.',RECEIVE_SMS:'For verification codes, the SMS Retriever API needs no permission.',READ_CONTACTS:'To pick one contact, the system contact picker needs no permission.',READ_MEDIA_IMAGES:'To let users pick photos, the Android Photo Picker needs no permission.',READ_EXTERNAL_STORAGE:'Use the Photo Picker or Storage Access Framework instead.',READ_PHONE_STATE:'Use app-scoped identifiers instead of device identifiers.',CAMERA:'For an occasional photo, open the system camera with an intent instead.',QUERY_ALL_PACKAGES:'List the specific apps in a <queries> element instead.'},
+ ar:{READ_SMS:'لقراءة رموز التحقق، لا تتطلب واجهة SMS Retriever أو SMS User Consent أي إذن للرسائل.',RECEIVE_SMS:'لقراءة رموز التحقق، لا تتطلب واجهة SMS Retriever أي إذن.',READ_CONTACTS:'لاختيار جهة اتصال واحدة، لا تتطلب أداة اختيار جهات الاتصال في النظام أي إذن.',READ_MEDIA_IMAGES:'للسماح باختيار الصور، لا تتطلب أداة Android Photo Picker أي إذن.',READ_EXTERNAL_STORAGE:'استخدم أداة Photo Picker أو إطار Storage Access Framework بدلًا منه.',READ_PHONE_STATE:'استخدم معرّفات خاصة بالتطبيق بدلًا من معرّفات الجهاز.',CAMERA:'لالتقاط صورة من حين لآخر، افتح كاميرا النظام عبر intent بدلًا من ذلك.',QUERY_ALL_PACKAGES:'حدّد التطبيقات المطلوبة في العنصر <queries> بدلًا منه.'}};
+const HINT={en:{calc:'A calculator that wants your microphone?',flash:'A flashlight that reads your SMS?',nav:'A maps app using location',qr:'A QR scanner using the camera',weather:'A weather app reading your call log?'},ar:{calc:'آلة حاسبة تطلب الوصول إلى الميكروفون؟',flash:'مصباح يدوي يقرأ الرسائل النصية؟',nav:'تطبيق خرائط يستخدم الموقع',qr:'قارئ رموز QR يستخدم الكاميرا',weather:'تطبيق طقس يقرأ سجل المكالمات؟'}};
+</script>
+<script>{
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const root=document.documentElement;
+let lang=root.lang==='ar'?'ar':'en';
+let sample=null,standalone=false,downloads=null,current=null,aiExtra=null,rulesBase=null,resFilter='all',showAllRecs=false;
+const evalRes={rules:{},hybrid:{}};let ratings={};
+try{ratings=JSON.parse(localStorage.getItem('pg-ratings')||'{}')}catch(e){}
+
+/* ---------- language helpers ---------- */
+const t=(k,o={})=>(I18N[lang][k]??I18N.en[k]??k).replace(/\{(\w+)\}/g,(_,x)=>o[x]??'');
+const lvT=l=>{const c=l==='Moderate'?'Medium':l;return lang==='ar'?LV.ar[c]:c};
+const lvC=l=>l==='Moderate'?'Medium':l;
+const catT=c=>lang==='ar'?(CAT_AR[c]||c):c;
+const grpT=g=>lang==='ar'?(GRP_AR[g]||g):g;
+const protT=p=>lang==='ar'?(PROT.ar[p]||p):p;
+const kb=(x,i)=>lang==='ar'&&KB_AR[x.name]?KB_AR[x.name][i]:(i===0?x.data:x.riskText);
+const dataT=x=>kb(x,0),riskT=x=>kb(x,1);
+function relWhy(x,app){if(x.relK==='ai'||!x.relK)return x.relWhy;return REL_TXT[lang][x.relK].replace('{w}',x.relArg).replace('{c}',catT(app.category))}
+const comboT=c=>lang==='ar'?COMBO_AR[c.ci][0]:c.title,comboW=c=>lang==='ar'?COMBO_AR[c.ci][1]:c.why;
+function recT(r,app){const [a,w]=REC_TXT[lang][r.k]||[r.action,r.why];const row=current&&current.rows.find(x=>x.name===r.perm);
+ const fill=s=>s.replace('{p}',r.perm).replace('{app}',app.name).replace('{c}',catT(app.category)).replace('{d}',row?dataT(row):'');
+ let why=fill(w);if(r.ak&&ALT_TXT[lang][r.ak])why+=' '+ALT_TXT[lang][r.ak];return{action:fill(a),why}}
+const REL={expected:['p_need','var(--lo)'],contextual:['p_maybe','var(--me)'],unrelated:['p_not','var(--cr)']};
+const COL={Low:'var(--lo)',Medium:'var(--me)',Moderate:'var(--me)',High:'var(--hi)',Critical:'var(--cr)'};
+
+function applyLang(){
+ root.lang=lang;root.dir=lang==='ar'?'rtl':'ltr';
+ $$('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));
+ $$('[data-i18n-ph]').forEach(el=>el.placeholder=t(el.dataset.i18nPh));
+ $$('.arr').forEach(a=>a.textContent=lang==='ar'?'←':'→');
+ $('#mockLvl').textContent=t('r_risk',{l:lvT('Critical')});
+ const cv=$('#fCat').value;$('#fCat').innerHTML=Object.keys(Engine.CATS).map(c=>`<option value="${esc(c)}">${esc(catT(c))}</option>`).join('');if(cv)$('#fCat').value=cv;
+ if(!sample)$('#aiNote').textContent=t('m_ai_na');
+ renderSamples();updateFound();renderLast();renderEval();if(current)renderResults();setModeIcon();
+}
+$('#langBtn').addEventListener('click',()=>{lang=lang==='ar'?'en':'ar';try{localStorage.setItem('pg-lang',lang)}catch(e){}applyLang()});
+
+/* ---------- theme ---------- */
+function setModeIcon(){const dark=root.dataset.mode!=='light';
+ $('#modeIc').innerHTML=dark?'<path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/>':'<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>';
+ $('#modeBtn').setAttribute('aria-label',dark?t('theme_light'):t('theme_dark'));$('#modeBtn').title=$('#modeBtn').getAttribute('aria-label')}
+$('#modeBtn').addEventListener('click',()=>{const m=root.dataset.mode==='light'?'dark':'light';root.dataset.mode=m;try{localStorage.setItem('pg-mode',m)}catch(e){}setModeIcon()});
+
+/* ---------- routing ---------- */
+const show=()=>{const v=(location.hash||'#home').slice(1);const ok=['home','new','results','eval','about'].includes(v)?v:'home';
+ $$('.view').forEach(s=>s.hidden=s.id!=='v-'+ok);
+ $$('nav a').forEach(a=>a.dataset.v===ok?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));scrollTo(0,0)};
+addEventListener('hashchange',show);
+
+/* ---------- home ---------- */
+const DASH=['calc','flash','weather','nav','qr'];
+function renderSamples(){
+ $('#samples').innerHTML=DASH.map(id=>{const tc=TESTS.find(x=>x.id===id);return `<button class="ex" type="button" data-s="${id}"><b>${esc(tc.name)}</b><span>${esc(HINT[lang][id])}</span><i>${t('ex_go')} ${lang==='ar'?'←':'→'}</i></button>`}).join('');
+ $('#quickEx').innerHTML=DASH.map(id=>`<button type="button" data-q="${id}">${esc(TESTS.find(x=>x.id===id).name)}</button>`).join('');
+}
+$('#samples').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){loadSample(b.dataset.s);run()}});
+$('#quickEx').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b)loadSample(b.dataset.q)});
+$('#demoBtn').addEventListener('click',()=>{loadSample('calc');run()});
+function renderLast(){const r=current;if(!r){$('#lastbox').innerHTML='';return}
+ $('#lastbox').innerHTML=`<div class="card lastC">${ring(r.score,r.classification,96)}<div style="flex:1;min-width:14em"><span class="mu sm">${t('last_t')}</span><div style="font-size:19px;font-weight:600">${esc(r.app.name)}</div><span class="chip ${lvC(r.classification)}">${t('r_risk',{l:lvT(r.classification)})}</span></div><a class="btn gh" href="#results">${t('last_open')}</a></div>`}
+
+/* ---------- form ---------- */
+const XML=$('#fXml');
+function setInput(m){$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.in===m));$('#inUp').hidden=m!=='up';$('#inPaste').hidden=m!=='paste'}
+$$('.seg button').forEach(b=>b.addEventListener('click',()=>setInput(b.dataset.in)));
+function loadSample(id){const tc=TESTS.find(x=>x.id===id);if(!tc)return;$('#fName').value=tc.name;$('#fCat').value=tc.category;$('#fDesc').value=tc.description;XML.value=manifestFor(tc);setInput('paste');$('#err').textContent='';updateFound()}
+let fileName='';
+function updateFound(){const f=$('#found');const v=XML.value.trim();if(!v){f.className='found no';f.textContent=t('f_none');return}
+ try{const p=Engine.parse(v);const n=p.perms.length;f.className='found '+(n?'ok':'no');f.textContent=(n?'✓ ':'')+(n===1?t('f_found1'):n?t('f_found',{n}):t('f_none'))+(fileName&&n?' · '+t('f_loaded',{f:fileName}):'')}
+ catch(e){f.className='found bad';f.textContent=errT(e.message)}}
+let ft;XML.addEventListener('input',()=>{fileName='';clearTimeout(ft);ft=setTimeout(updateFound,250)});
+function readFile(f){if(!f)return;if(f.size>1_000_000){$('#err').textContent=t('e_big');return}
+ f.text().then(tx=>{XML.value=tx;fileName=f.name;$('#err').textContent='';updateFound()}).catch(()=>$('#err').textContent=t('e_read'))}
+$('#fFile').addEventListener('change',e=>{readFile(e.target.files[0]);e.target.value=''});
+const drop=$('#drop');['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>readFile(e.dataTransfer.files[0]));
+$('#fTpl').addEventListener('click',()=>{XML.value=`<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.example.myapp">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <application android:label="My App" />
+</manifest>`;fileName='';updateFound()});
+$('#clr').addEventListener('click',()=>{$('#form').reset();XML.value='';fileName='';$('#err').textContent='';$('#st').textContent='';updateFound()});
+$('#form').addEventListener('submit',e=>{e.preventDefault();run()});
+function errT(m){m=String(m||'');if(m.startsWith('Paste'))return t('e_empty');if(m.startsWith('Invalid XML'))return t('e_xml');if(m.startsWith('The root'))return t('e_root');if(m.startsWith('Unrecognised'))return t('e_entry');return m}
+const mode=()=>document.querySelector('input[name=mode]:checked').value;
+async function run(){
+ const app={name:$('#fName').value.trim()||(lang==='ar'?'تطبيق دون اسم':'Unnamed app'),category:$('#fCat').value,description:$('#fDesc').value.trim()};
+ let parsed;try{parsed=Engine.parse(XML.value)}catch(err){location.hash='#new';$('#err').textContent=errT(err.message);return}
+ if(!parsed.perms.length){location.hash='#new';$('#err').textContent=t('e_none');return}
+ $('#err').textContent='';aiExtra=null;rulesBase=null;showAllRecs=false;resFilter='all';
+ if(mode()==='hybrid'&&sample){$('#go').disabled=true;$('#st').innerHTML=`<span class="spin"></span>${esc(t('f_ai_wait',{n:parsed.perms.length}))}`;
+  try{const r=await askAI(app,parsed,lang,true);aiExtra=Engine.parseAI(r.text);current=Engine.analyze(app,parsed,aiExtra.rel);rulesBase=Engine.analyze(app,parsed);$('#st').textContent=''}
+  catch(err){current=Engine.analyze(app,parsed);$('#st').textContent=t('f_ai_fail')}
+  finally{$('#go').disabled=false}}
+ else current=Engine.analyze(app,parsed);
+ renderResults();renderLast();location.hash='#results'}
+
+/* ---------- score ring ---------- */
+function ring(score,c,size){const R=96,C=2*Math.PI*R,col=COL[c];
+ const seg=(a,b,k)=>`<circle cx="120" cy="120" r="${R}" fill="none" style="stroke:${COL[k]}" stroke-opacity=".18" stroke-width="16" stroke-dasharray="${(b-a)/100*C-3} ${C}" stroke-dashoffset="${-a/100*C}" transform="rotate(-90 120 120)"/>`;
+ return `<svg width="${size}" height="${size}" viewBox="0 0 240 240" role="img" aria-label="${score}/100">${seg(0,25,'Low')}${seg(25,50,'Medium')}${seg(50,75,'High')}${seg(75,100,'Critical')}
+ <circle cx="120" cy="120" r="${R}" fill="none" style="stroke:${col}" stroke-width="16" stroke-linecap="round" stroke-dasharray="${Math.max(.01,score/100*C)} ${C}" transform="rotate(-90 120 120)"/>
+ <text x="120" y="126" text-anchor="middle" style="fill:var(--ink)" font-size="66" font-weight="700" font-family="IBM Plex Sans,sans-serif">${score}</text>
+ ${size>120?`<text x="120" y="158" text-anchor="middle" style="fill:var(--mu)" font-size="16" font-family="IBM Plex Sans Arabic,IBM Plex Sans,sans-serif">${esc(t('r_out'))}</text>`:''}</svg>`}
+
+/* each permission's and combination's share of the score, from the engine's own score parts */
+function contributions(r){
+ const sumU=r.rows.filter(x=>x.relevance==='unrelated').reduce((a,x)=>a+x.risk,0),sumC=r.rows.filter(x=>x.relevance==='contextual').reduce((a,x)=>a+x.risk,0),sumB=r.combos.reduce((a,c)=>a+c.applied,0);
+ const [pP,pU,pC,pB]=r.parts.map(p=>p.val);const perm={};
+ r.rows.forEach((x,i)=>{let v=i===0?pP:0;if(x.relevance==='unrelated'&&sumU)v+=pU*x.risk/sumU;if(x.relevance==='contextual'&&sumC)v+=pC*x.risk/sumC;perm[x.name]=v});
+ const raw=r.parts.reduce((a,p)=>a+p.val,0);return{perm,combo:r.combos.map(c=>sumB?pB*c.applied/sumB:0),raw}}
+
+/* ---------- results ---------- */
+function renderResults(){
+ const r=current,app=r.app;$('#resEmpty').hidden=true;$('#res').hidden=false;
+ const ct=contributions(r),lv=lvC(r.classification),maxV=Math.max(1,...Object.values(ct.perm),...ct.combo);
+ const n={all:r.rows.length,expected:0,contextual:0,unrelated:0};r.rows.forEach(x=>n[x.relevance]++);
+ const unn=r.rows.filter(x=>x.unnecessary);
+ const verdict=unn.length?t(unn.length===1?'v_bad1':'v_bad',{app:esc(app.name),n:`<span style="color:var(--cr)">${unn.length}</span>`}):t('v_good',{app:esc(app.name)});
+ const top=[...r.rows].sort((a,b)=>ct.perm[b.name]-ct.perm[a.name])[0];
+ const why=unn.length?t('v_why_bad',{p:`<b class="mono">${esc(unn.sort((a,b)=>ct.perm[b.name]-ct.perm[a.name])[0].name)}</b>`}):t('v_why_good');
+ const prio={High:0,Medium:1,Low:2};const recs=[...r.recs].sort((a,b)=>prio[a.priority]-prio[b.priority]);const shown=showAllRecs?recs:recs.slice(0,3);
+ const pc=p=>p==='High'?'var(--cr)':p==='Medium'?'var(--me)':'var(--bl)';
+ const concern=r.rows.filter(x=>x.relevance==='unrelated'||x.level==='Critical'||(x.level==='High'&&x.relevance!=='expected')).sort((a,b)=>ct.perm[b.name]-ct.perm[a.name]).slice(0,4);
+ const combos=r.combos.map((c,i)=>({...c,pts:ct.combo[i]})).filter(c=>c.applied);const info=r.combos.filter(c=>!c.applied);
+ const partCol=['var(--bl)','var(--cr)','var(--me)','var(--vi)'];
+ const drivers=[...r.rows.map(x=>({lab:`<span class="mono">${esc(x.name)}</span>`,v:ct.perm[x.name],c:COL[x.level]})),...r.combos.map((c,i)=>({lab:esc(comboT(c)),v:ct.combo[i],c:'var(--vi)'}))].filter(d=>d.v>=.5).sort((a,b)=>b.v-a.v).slice(0,5);
+ const relB=x=>`<span class="rel" style="--rc:${REL[x.relevance][1]}">${t(REL[x.relevance][0])}</span>${x.src==='Claude'?'<span class="ai">AI</span>':''}`;
+ let cmp='';
+ if(r.mode==='hybrid'&&rulesBase){const rb=Object.fromEntries(rulesBase.rows.map(x=>[x.name,x]));const pairs=r.rows.filter(x=>rb[x.name]).map(x=>({ai:x,ru:rb[x.name]}));
+  const agree=pairs.filter(p=>p.ai.relevance===p.ru.relevance).length,diffs=pairs.filter(p=>p.ai.relevance!==p.ru.relevance);
+  cmp=`<section class="card"><div class="sh"><h2>${t('cmp_t')}</h2><span class="mu sm">${t('cmp_sub')}</span></div>
+  <div class="cmpTop"><div class="cmpB"><span class="mu sm">${t('cmp_rules')}</span><span class="v" style="color:${COL[rulesBase.classification]}">${rulesBase.score}</span><span class="chip ${lvC(rulesBase.classification)}">${t('r_risk',{l:lvT(rulesBase.classification)})}</span><span class="mu sm">${t('cmp_unn',{n:rulesBase.unnecessary.length})}</span></div>
+   <div class="cmpB mid"><span class="v" style="color:var(--bl)">${agree}/${pairs.length}</span><span class="mu sm">${t('cmp_same')}</span><div class="agBar"><i style="width:${pairs.length?agree/pairs.length*100:0}%"></i></div></div>
+   <div class="cmpB"><span class="mu sm">${t('cmp_ai')}</span><span class="v" style="color:${COL[r.classification]}">${r.score}</span><span class="chip ${lv}">${t('r_risk',{l:lvT(r.classification)})}</span><span class="mu sm">${t('cmp_unn',{n:r.unnecessary.length})}</span></div></div>
+  ${diffs.length?`<div class="scroll"><table class="stack"><thead><tr><th>${t('cmp_p')}</th><th>${t('cmp_r')}</th><th>${t('cmp_c')}</th><th>${t('cmp_w')}</th></tr></thead><tbody>${diffs.map(p=>`<tr><td class="mono" style="font-weight:600">${esc(p.ai.name)}</td><td><span class="rel" style="--rc:${REL[p.ru.relevance][1]}">${t(REL[p.ru.relevance][0])}</span><div class="mu sm" style="margin-top:4px">${esc(relWhy(p.ru,app))}</div></td><td><span class="rel" style="--rc:${REL[p.ai.relevance][1]}">${t(REL[p.ai.relevance][0])}</span><span class="ai">AI</span><div class="mu sm" style="margin-top:4px">${esc(p.ai.relWhy)}</div></td><td class="sm">${p.ru.relevance==='unrelated'?t('cmp_w1'):p.ai.relevance==='unrelated'?t('cmp_w2'):t('cmp_w3')}</td></tr>`).join('')}</tbody></table></div>`:`<p class="okL">✓ ${t('cmp_agree')}</p>`}
+  ${aiExtra&&aiExtra.summary?`<div class="aiSum"><span class="ai" style="margin:0">${t('ai_label')} · Claude</span><p style="margin:8px 0 0">${esc(aiExtra.summary)}</p></div>`:''}</section>`}
+ $('#res').innerHTML=`
+ <section class="card">
+  <div class="vTop"><div><span class="mu sm">${esc(catT(app.category))}${r.pkg?' · <span class="mono">'+esc(r.pkg)+'</span>':''}</span><h1>${esc(app.name)}</h1><span class="modeTag ${r.mode}">${r.mode==='hybrid'?t('r_mode_ai'):t('r_mode_rules')}</span></div>
+   <div class="acts"><button class="btn" id="exp">${t('r_dl')}</button><button class="btn gh" id="cpy">${t('r_copy')}</button><a class="btn gh" href="#new">${t('r_again')}</a></div></div>
+  <div id="exS" class="mu sm" style="margin-top:6px"></div>
+  <div class="vGrid"><div class="ringB">${ring(r.score,r.classification,210)}<span class="lvl ${lv}">${t('r_risk',{l:lvT(r.classification)})}</span></div>
+   <div><p class="verdict">${verdict}</p><p class="why">${why}</p>
+    <div class="pills">${[['unrelated','p_not','var(--cr)'],['contextual','p_maybe','var(--me)'],['expected','p_need','var(--lo)']].map(([k,l,c])=>`<button class="pill" data-f="${k}" style="--c:${c}"><i></i><b>${n[k]}</b><span>${t(l)}</span></button>`).join('')}</div></div></div>
+ </section>
+ <section class="card"><div class="sh"><h2>${t('todo_t')}</h2></div>
+  ${recs.length?`<ol class="recL">${shown.map(x=>{const rt=recT(x,app);return `<li style="--c:${pc(x.priority)}"><b>${esc(rt.action)}</b><span class="pr">${PRIO[lang][x.priority]}</span><p>${esc(rt.why)}</p></li>`}).join('')}</ol>${recs.length>3?`<button class="more" id="moreRec">${showAllRecs?t('todo_less'):t('todo_more',{n:recs.length-3})}</button>`:''}`:`<p class="okL">✓ ${t('todo_none')}</p>`}
+  ${aiExtra&&aiExtra.recs.length?`<h3 style="font-size:16px;margin:20px 0 10px">${t('ai_sugg')} <span class="ai">${t('ai_label')}</span></h3><ol class="recL">${aiExtra.recs.map(x=>`<li style="--c:var(--vi)"><b>${esc(x.action)}</b><p>${esc(x.why)}</p></li>`).join('')}</ol><p class="mu sm" style="margin:8px 0 0">${t('ai_vary')}</p>`:''}
+ </section>
+ <section class="card"><div class="sh"><h2>${t('con_t')}</h2></div>
+  ${concern.length||combos.length?`<div class="finds">${concern.map(x=>`<article class="find" style="--c:${COL[x.level]}"><div class="fTop"><b class="mono">${esc(x.name)}</b><span class="chip ${x.level}">${lvT(x.level)}</span></div><dl><dt>${t('con_why')}</dt><dd>${esc(relWhy(x,app))}${x.src==='Claude'?'<span class="ai">AI</span>':''}</dd><dt>${t('con_risk')}</dt><dd>${esc(riskT(x))}</dd></dl><span class="pts">${t('con_pts',{v:ct.perm[x.name].toFixed(1)})}</span></article>`).join('')}
+   ${combos.map(c=>`<article class="find" style="--c:var(--vi)"><div class="fTop"><b>${esc(comboT(c))}</b><span class="ai" style="margin:0">${t('con_combo')}</span></div><div class="mono sm mu" style="margin-top:4px">${c.perms.map(esc).join(' + ')}</div><dl><dt>${t('con_why')}</dt><dd>${esc(COMBO_ST[lang][c.sk])}</dd><dt>${t('con_risk')}</dt><dd>${esc(comboW(c))}</dd></dl><span class="pts">${t('con_pts',{v:c.pts.toFixed(1)})}</span></article>`).join('')}</div>`:`<p class="okL">✓ ${t('con_none')}</p>`}
+  ${info.length?`<p class="mu sm" style="margin:14px 0 0">${t('con_info',{list:info.map(c=>esc(comboT(c))).join(lang==='ar'?'، ':', ')})}</p>`:''}
+ </section>
+ ${cmp}
+ <section class="card" id="allPerms"><div class="sh"><h2>${t('all_t')}</h2>
+  <div class="filt" role="group">${[['all','f_all'],['unrelated','p_not'],['contextual','p_maybe'],['expected','p_need']].map(([k,l])=>`<button data-f="${k}" aria-pressed="${resFilter===k}">${t(l)}<span>${n[k]}</span></button>`).join('')}</div></div>
+  <div class="pl">${r.rows.map(x=>`<details class="pRow" data-rel="${x.relevance}" style="--c:${COL[x.level]}"${resFilter!=='all'&&resFilter!==x.relevance?' hidden':''}><summary>
+   <span class="pN"><span class="mono">${esc(x.name)}</span><small>${esc(grpT(x.group))}</small></span><span>${relB(x)}</span>
+   <span class="imp"><span class="bar"><i style="width:${ct.perm[x.name]/maxV*100}%"></i></span><b>${ct.perm[x.name]>0?'+'+ct.perm[x.name].toFixed(1):'0'}</b><span class="chip ${x.level}">${lvT(x.level)}</span></span>
+   <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+   <div class="pBody"><div><h4>${t('d_grants')}</h4><p>${esc(dataT(x))}</p></div><div><h4>${t(x.relevance==='unrelated'?'d_not':x.relevance==='contextual'?'d_ctx':'d_need')}</h4><p>${esc(relWhy(x,app))}${x.src==='Claude'?'<span class="ai">AI</span>':''}</p></div>
+    <div><h4>${t('d_risk')}</h4><p>${esc(riskT(x))}</p></div><div><h4>${t('d_prot')} · ${t('sens')}</h4><p>${esc(protT(x.protection))} · <span class="chip ${x.sensitivity}">${lvT(x.sensitivity)}</span></p></div>
+    <div style="grid-column:1/-1"><h4>${t('d_calc')}</h4><p class="mono sm">${x.base} × ${x.relevance==='unrelated'?1.25:x.relevance==='contextual'?.8:.5} = ${x.risk} → ${lvT(x.level)}</p>${x.maxSdk?`<p class="mu sm">${t('d_sdk',{v:esc(x.maxSdk)})}</p>`:''}${x.known?'':`<p class="mu sm">${t('d_unknown')}</p>`}</div></div></details>`).join('')}</div>
+ </section>
+ <details class="card"><summary>${t('calc_t')}<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <h3 class="mu sm" style="font-weight:600">${t('calc_drv')}</h3>${drivers.map(d=>`<div class="drvR"><span>${d.lab}</span><span class="bar"><i style="width:${d.v/maxV*100}%;background:${d.c}"></i></span><b>+${d.v.toFixed(1)}</b></div>`).join('')}
+  <h3 class="mu sm" style="font-weight:600;margin-top:20px">${t('calc_parts')}</h3><div class="stackB">${r.parts.map((p,i)=>p.val>0?`<i style="flex:${p.val};background:${partCol[i]}"></i>`:'').join('')}</div>
+  <div class="legend">${r.parts.map((p,i)=>`<span><i style="background:${partCol[i]}"></i>${t('part'+i)} <b>${p.val.toFixed(1)}</b></span>`).join('')}</div>
+  ${ct.raw>100?`<p class="mu sm" style="margin:8px 0 0">${t('calc_cap',{v:ct.raw.toFixed(1)})}</p>`:''}
+ </details>
+ <p class="note">${t('warn')}</p>`;
+ $('#exp').addEventListener('click',exportReport);$('#cpy').addEventListener('click',()=>copyText(reportText(),'#exS'));
+ const mr=$('#moreRec');if(mr)mr.addEventListener('click',()=>{showAllRecs=!showAllRecs;renderResults()});
+ const setF=f=>{resFilter=f;$$('.pRow').forEach(d=>d.hidden=f!=='all'&&d.dataset.rel!==f);$$('.filt button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f))};
+ $$('.filt button').forEach(b=>b.addEventListener('click',()=>setF(b.dataset.f)));
+ $$('.pill').forEach(b=>b.addEventListener('click',()=>{setF(b.dataset.f);$('#allPerms').scrollIntoView({behavior:'smooth',block:'start'})}));
+}
+
+/* ---------- report ---------- */
+function reportText(){const r=current,app=r.app,L=[];
+ L.push(t('rep_title').toUpperCase()+' — PermiGuard','',t('name')+': '+app.name,t('category')+': '+catT(app.category),t('description')+': '+(app.description||'-'));if(r.pkg)L.push(t('package')+': '+r.pkg);
+ L.push(t('mode')+': '+(r.mode==='hybrid'?t('r_mode_ai'):t('r_mode_rules')),t('date')+': '+r.at.toLocaleString(lang==='ar'?'ar-SA':'en-GB'),'',t('rep_overall')+': '+r.score+'/100 — '+t('r_risk',{l:lvT(r.classification)}),'',t('rep_perms'));
+ r.rows.forEach(x=>L.push('- '+x.name+' | '+t(REL[x.relevance][0])+' | '+lvT(x.level)+' ('+x.risk+')','    '+dataT(x)+'. '+riskT(x)+' '+relWhy(x,app)));
+ L.push('',t('rep_unn')+': '+(r.unnecessary.join(', ')||t('rep_none')),'',t('rep_conc'));
+ r.combos.filter(c=>c.applied).forEach(c=>L.push('- '+comboT(c)+' ['+c.perms.join(' + ')+']: '+comboW(c)));if(!r.combos.some(c=>c.applied))L.push('- '+t('rep_none'));
+ L.push('',t('rep_recs'));r.recs.forEach(x=>{const rt=recT(x,app);L.push('- ['+PRIO[lang][x.priority]+'] '+rt.action+': '+rt.why)});if(!r.recs.length)L.push('- '+t('rep_none'));
+ if(aiExtra)L.push('',t('rep_ai'),aiExtra.summary,...aiExtra.recs.map(x=>'- '+x.action+': '+x.why));
+ L.push('',t('rep_lim')+': '+t('warn'));return L.join('\n')}
+function reportHTML(){const r=current,app=r.app,ar=lang==='ar';const c={Low:'#0f8a5c',Medium:'#9a6a00',Moderate:'#9a6a00',High:'#b44d12',Critical:'#c0183f'};
+ return `<!DOCTYPE html><html lang="${lang}" dir="${ar?'rtl':'ltr'}"><head><meta charset="utf-8"><title>${esc(app.name)} — ${esc(t('rep_title'))}</title><style>body{font:15px/1.6 ${ar?'Tahoma,':''}Arial,sans-serif;color:#111;max-width:900px;margin:30px auto;padding:0 20px}h1{font-size:24px}h2{font-size:17px;margin-top:26px;border-bottom:2px solid #111;padding-bottom:4px}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #ccc;padding:6px;text-align:start;vertical-align:top}th{background:#f2f4f6}.m{font-family:monospace;direction:ltr;unicode-bidi:isolate}.note{background:#fff7e0;border-inline-start:4px solid #e0a800;padding:10px}</style></head><body>
+<h1>${esc(t('rep_title'))}</h1><p>${esc(t('rep_gen'))} · ${esc(r.at.toLocaleString(ar?'ar-SA':'en-GB'))} · ${esc(r.mode==='hybrid'?t('r_mode_ai'):t('r_mode_rules'))}</p>
+<h2>${esc(t('rep_info'))}</h2><table><tr><th>${t('name')}</th><td>${esc(app.name)}</td></tr><tr><th>${t('category')}</th><td>${esc(catT(app.category))}</td></tr><tr><th>${t('description')}</th><td>${esc(app.description||'-')}</td></tr>${r.pkg?`<tr><th>${t('package')}</th><td class="m">${esc(r.pkg)}</td></tr>`:''}</table>
+<h2>${esc(t('rep_overall'))}</h2><p style="font-size:20px;font-weight:700;color:${c[r.classification]}">${r.score}/100 — ${esc(t('r_risk',{l:lvT(r.classification)}))}</p><table>${r.parts.map((p,i)=>`<tr><td>${esc(t('part'+i))}</td><td class="m">${esc(p.calc)}</td><td>${p.val.toFixed(1)}</td></tr>`).join('')}</table>
+<h2>${esc(t('rep_perms'))}</h2><table><tr><th>${ar?'الإذن':'Permission'}</th><th>${t('sens')}</th><th>${ar?'الصلة بالتطبيق':'Relevance'}</th><th>${ar?'الخطورة':'Risk'}</th><th>${ar?'الشرح':'Explanation'}</th></tr>${r.rows.map(x=>`<tr><td class="m">${esc(x.name)}</td><td>${lvT(x.sensitivity)}</td><td>${esc(t(REL[x.relevance][0]))}${x.src==='Claude'?' (AI)':''}</td><td style="color:${c[x.level]};font-weight:700">${lvT(x.level)} (${x.risk})</td><td>${esc(dataT(x))}. ${esc(riskT(x))} ${esc(relWhy(x,app))}</td></tr>`).join('')}</table>
+<h2>${esc(t('rep_unn'))}</h2><p class="m">${esc(r.unnecessary.join(', ')||t('rep_none'))}</p>
+<h2>${esc(t('rep_conc'))}</h2>${r.combos.some(x=>x.applied)?'<ul>'+r.combos.filter(x=>x.applied).map(x=>`<li><b>${esc(comboT(x))}</b> (<span class="m">${esc(x.perms.join(' + '))}</span>): ${esc(comboW(x))}</li>`).join('')+'</ul>':`<p>${t('rep_none')}</p>`}
+<h2>${esc(t('rep_recs'))}</h2>${r.recs.length?'<ol>'+r.recs.map(x=>{const rt=recT(x,app);return `<li><b>${esc(rt.action)}</b> [${esc(PRIO[lang][x.priority])}] — ${esc(rt.why)}</li>`}).join('')+'</ol>':`<p>${t('rep_none')}</p>`}
+${aiExtra?`<h2>${esc(t('rep_ai'))}</h2><p>${esc(aiExtra.summary)}</p><ul>${aiExtra.recs.map(x=>`<li><b>${esc(x.action)}</b> — ${esc(x.why)}</li>`).join('')}</ul>`:''}
+<p class="note"><b>${esc(t('rep_lim'))}.</b> ${esc(t('warn'))}</p></body></html>`}
+async function exportReport(){const fn=(current.app.name.replace(/[^A-Za-z0-9 _-]/g,'').trim().replace(/\s+/g,'-')||'app')+'-permission-report.html';
+ if(downloads){try{await downloads.save({filename:fn,data:reportHTML()});$('#exS').textContent=t('dl_ok',{f:fn});return}catch(e){$('#exS').textContent=t('dl_no');return}}
+ if(!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([reportHTML()],{type:'text/html'}));a.download=fn;document.body.appendChild(a);a.click();a.remove();$('#exS').textContent=t('dl_ok',{f:fn});return}
+ copyText(reportText(),'#exS')}
+async function copyText(tx,where){try{await navigator.clipboard.writeText(tx);$(where).textContent=t('copied')}catch(e){$(where).textContent=t('clip_block')}}
+
+/* ---------- evaluation ---------- */
+const pct=x=>(x*100).toFixed(0)+'%';
+const runCase=(tc,ai)=>Engine.analyze({name:tc.name,category:tc.category,description:tc.description},Engine.parse(manifestFor(tc)),ai);
+$('#evR').addEventListener('click',()=>{TESTS.forEach(tc=>evalRes.rules[tc.id]=runCase(tc));$('#evS').textContent=t('ev_done_r');renderEval()});
+$('#evA').addEventListener('click',async()=>{if(!sample){$('#evS').textContent=t('ev_noai');return}
+ $('#evA').disabled=$('#evR').disabled=true;let stop=false;
+ for(let i=0;i<TESTS.length&&!stop;i++){const tc=TESTS[i];$('#evS').textContent=t('ev_wait',{a:tc.name,i:i+1});
+  for(let k=0;k<2;k++){try{const app={name:tc.name,category:tc.category,description:tc.description};const r=await askAI(app,Engine.parse(manifestFor(tc)),'en',false);evalRes.hybrid[tc.id]=runCase(tc,Engine.parseAI(r.text).rel);break}
+   catch(e){if(e.code==='not_granted'){$('#evS').textContent=t('ev_denied');stop=true;break}if(e.code==='rate_limited'&&k===0){$('#evS').textContent=t('ev_rate');await new Promise(r=>setTimeout(r,30000));continue}evalRes.hybrid[tc.id]={error:e.message||String(e)};break}}
+  renderEval()}
+ $('#evA').disabled=$('#evR').disabled=false;if(!stop)$('#evS').textContent=t('ev_done_a');renderEval()});
+function modeMetrics(m){const ok=TESTS.filter(x=>evalRes[m][x.id]&&!evalRes[m][x.id].error);return ok.length?Engine.metrics(ok.map(x=>Engine.scoreCase(x,evalRes[m][x.id]))):null}
+const rateSel=id=>`<select data-r="${id}" aria-label="${t('c_rate')}" style="min-height:38px;padding:4px 8px;width:auto"><option value="">${t('c_rate_ph')}</option>${[5,4,3,2,1].map(v=>`<option ${String(ratings[id])===String(v)?'selected':''}>${v}</option>`).join('')}</select>`;
+function renderEval(){
+ const M={rules:modeMetrics('rules'),hybrid:modeMetrics('hybrid')};const rated=Object.values(ratings).filter(v=>v);const rq=rated.length?rated.reduce((a,b)=>a+ +b,0)/rated.length:null;
+ const row=(k,f)=>`<tr><td>${t(k)}</td><td class="mono">${M.rules?f(M.rules):'—'}</td><td class="mono">${M.hybrid?f(M.hybrid):'—'}</td></tr>`;
+ $('#evM').innerHTML=(M.rules||M.hybrid)?`<div class="scroll"><table style="max-width:760px"><thead><tr><th>${t('ev_metric')}</th><th>${t('m_quick')}</th><th>${t('m_ai')}</th></tr></thead><tbody>
+ ${row('m_acc',m=>pct(m.accuracy))}${row('m_pre',m=>pct(m.precision))}${row('m_rec',m=>pct(m.recall))}${row('m_f1',m=>pct(m.f1))}${row('m_cnt',m=>m.TP+' / '+m.FP+' / '+m.FN)}${row('m_rx',m=>pct(m.riskExact))}${row('m_rn',m=>pct(m.riskNear))}
+ <tr><td>${t('m_rq')}</td><td colspan="2">${rq?t('m_rq_v',{v:rq.toFixed(2),n:rated.length}):t('m_rq_none')}</td></tr></tbody></table></div>
+ <p class="mu sm">${t('ev_note',{a:TESTS.reduce((a,x)=>a+x.unnecessary.length+x.justified.length,0),b:TESTS.reduce((a,x)=>a+x.either.length,0)})}</p>`:`<p class="mu">${t('ev_none')}</p>`;
+ const L=p=>p.length?`<span class="mono">${p.map(esc).join(', ')}</span>`:'—';
+ $('#evT tbody').innerHTML=TESTS.map(tc=>{const ms=['rules','hybrid'].filter(m=>evalRes[m][tc.id]);const nm=`<b>${esc(tc.name)}</b><br><span class="mu sm">${esc(catT(tc.category))}</span>`;
+  if(!ms.length)return `<tr><td>${nm}</td><td class="sm">${L(tc.unnecessary)}</td><td colspan="5" class="mu">${t('c_notrun')}</td><td>${rateSel(tc.id)}</td></tr>`;
+  return ms.map((m,i)=>{const r=evalRes[m][tc.id];const md=m==='rules'?t('m_quick'):t('m_ai');if(r.error)return `<tr><td>${i?'':nm}</td><td></td><td>${md}</td><td colspan="4" style="color:var(--cr)">${esc(r.error)}</td><td></td></tr>`;
+   const s=Engine.scoreCase(tc,r);return `<tr><td>${i?'':nm}</td><td class="sm">${i?'':L(tc.unnecessary)}</td><td>${md}</td><td class="sm" style="color:var(--lo)">${L(s.tp)}</td><td class="sm" style="color:var(--hi)">${L(s.fp)}</td><td class="sm" style="color:var(--cr)">${L(s.fn)}</td><td>${lvT(tc.level)} → <span class="chip ${lvC(r.classification)}">${lvT(r.classification)} ${r.score}</span> ${s.riskExact?'✓':s.riskNear?'≈':'✗'}</td><td>${i?'':rateSel(tc.id)}</td></tr>`}).join('')}).join('');
+}
+$('#evT').addEventListener('change',e=>{const id=e.target.dataset.r;if(!id)return;ratings[id]=e.target.value;try{localStorage.setItem('pg-ratings',JSON.stringify(ratings))}catch(x){}renderEval()});
+$('#evC').addEventListener('click',()=>{const summ=(m,tc)=>{const r=evalRes[m][tc.id];if(!r)return null;if(r.error)return{error:r.error};const s=Engine.scoreCase(tc,r);return{flagged:r.unnecessary,score:r.score,level:r.classification,tp:s.tp,fp:s.fp,fn:s.fn,relevance:Object.fromEntries(r.rows.map(x=>[x.name,x.relevance+(x.src==='Claude'?' (AI: '+x.relWhy+')':'')]))}};
+ const txt=JSON.stringify({tool:'PermiGuard',run_at:new Date().toString(),metrics:{rules:modeMetrics('rules'),hybrid:modeMetrics('hybrid')},ratings,cases:TESTS.map(tc=>({id:tc.id,name:tc.name,expected_unnecessary:tc.unnecessary,expected_level:tc.level,rules:summ('rules',tc),hybrid:summ('hybrid',tc)}))},null,1);
+ navigator.clipboard.writeText(txt).then(()=>$('#evCs').textContent=t('copied')).catch(()=>{$('#evBox').style.display='block';$('#evBox').value=txt;$('#evBox').select();$('#evCs').textContent=t('clip_block')})});
+
+/* ---------- start ---------- */
+applyLang();show();
+/* AI: inside claude.ai use the artifact runtime; on a normal website (e.g. Vercel) use /api/analyze */
+async function askAI(app,parsed,lng,cache){
+ if(!standalone)return sample(Engine.aiPrompt(app,parsed,lng),{modelTier:'default',cache});
+ const r=await fetch('api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({app,perms:parsed.perms.map(p=>p.name),lang:lng})});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(d.error||('HTTP '+r.status)),{code:r.status===429?'rate_limited':'error'});return d}
+(async()=>{try{sample=await window.claude?.use?.('sample')}catch(e){sample=null}
+ if(!sample&&!window.claude){try{const h=await fetch('api/health').then(r=>r.ok?r.json():null);if(h&&h.ai){standalone=true;sample=askAI}}catch(e){}}
+ if(!sample){const r=document.querySelector('input[value=hybrid]');r.disabled=true;$('#aiNote').textContent=t('m_ai_na');$('#evA').disabled=true;$('#evA').title=t('ev_noai')}
+ else $('#aiNote').textContent=t('m_ai_d')})();
+(async()=>{try{downloads=await window.claude?.use?.('downloads')}catch(e){downloads=null}})();
+}
+</script>
+</body>
+</html>

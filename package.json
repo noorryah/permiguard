@@ -1,0 +1,6 @@
+{
+  "name": "permiguard",
+  "private": true,
+  "description": "PermiGuard — AI-assisted Android app permission analyzer (CPCS 463 course project)",
+  "engines": { "node": ">=18" }
+}
