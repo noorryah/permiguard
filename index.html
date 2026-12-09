@@ -118,13 +118,16 @@ nav a:hover{color:var(--ink)}nav a[aria-current=page]{color:var(--ink);backgroun
 .stepC{margin-top:16px}.stepH{display:flex;align-items:center;gap:12px;font-size:19px;margin-bottom:16px}.stepH span{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--bl);color:var(--blk);font-size:15px;font-weight:700}
 .fg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}@media(max-width:600px){.fg{grid-template-columns:minmax(0,1fr)}}
 label.f{display:grid;gap:6px;font-size:14.5px;font-weight:500}
-input[type=text],select,textarea{width:100%;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:11px 13px;min-height:48px;font-size:16px}
+input[type=text],input[type=search],select,textarea{width:100%;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:11px 13px;min-height:48px;font-size:16px}
 input:focus,select:focus,textarea:focus{border-color:var(--bl);outline:none;box-shadow:0 0 0 3px var(--bls)}
 textarea{resize:vertical;line-height:1.5}.help{font-size:13.5px;color:var(--mu);font-weight:400}
 .seg{display:inline-flex;padding:4px;border-radius:12px;background:var(--pn2);border:1px solid var(--ln);gap:4px;margin-bottom:12px}.seg button{min-height:40px;padding:0 16px;border-radius:9px;border:0;background:transparent;cursor:pointer;font-weight:600;color:var(--mu)}.seg button[aria-pressed=true]{background:var(--pn);color:var(--ink);box-shadow:var(--sh)}
 .drop{display:grid;place-items:center;text-align:center;gap:6px;padding:34px 16px;border:2px dashed var(--ln);border-radius:14px;background:var(--pn2);cursor:pointer}.drop:hover,.drop.over{border-color:var(--bl);background:var(--bls)}
 .drop svg{color:var(--bl)}.drop b{font-size:16.5px}
 textarea.xml{font-family:"IBM Plex Mono",monospace;font-size:13.5px;min-height:220px;direction:ltr;text-align:left}
+.seg{flex-wrap:wrap}.pick{display:grid;gap:16px;max-height:440px;overflow:auto;padding:2px}.pg h4{font-size:13px;color:var(--mu);font-weight:600;margin-bottom:8px}.pc{display:flex;flex-wrap:wrap;gap:8px}
+.pchip{display:grid;gap:1px;text-align:start;padding:8px 12px;border-radius:10px;border:1px solid var(--ln);background:var(--pn2);cursor:pointer;min-height:44px;max-width:100%}.pchip span{font-size:14.5px;font-weight:500}.pchip small{font-size:11.5px;color:var(--mu)}
+.pchip:hover{border-color:var(--bl)}.pchip[aria-pressed=true]{border-color:var(--bl);background:var(--bls)}.pchip[aria-pressed=true] span::before{content:"✓ ";color:var(--bl);font-weight:700}
 .found{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:600;font-size:15px}.found.ok{color:var(--lo)}.found.no{color:var(--mu)}.found.bad{color:var(--cr)}
 .opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}@media(max-width:600px){.opts{grid-template-columns:minmax(0,1fr)}}
 .opt{display:flex;gap:12px;align-items:flex-start;padding:16px;border:1.5px solid var(--ln);border-radius:14px;cursor:pointer;background:var(--pn2)}.opt input{margin-top:4px;width:19px;height:19px;accent-color:var(--bl)}
@@ -142,8 +145,9 @@ textarea.xml{font-family:"IBM Plex Mono",monospace;font-size:13.5px;min-height:2
     <div class="fg"><label class="f"><span data-i18n="f_name"></span><input type="text" dir="auto" id="fName" maxlength="80" data-i18n-ph="f_name_ph"></label><label class="f"><span data-i18n="f_cat"></span><select id="fCat"></select></label>
      <label class="f" style="grid-column:1/-1"><span data-i18n="f_desc"></span><textarea dir="auto" id="fDesc" rows="2" maxlength="400" data-i18n-ph="f_desc_ph"></textarea><span class="help" data-i18n="f_desc_help"></span></label></div></div>
    <div class="card stepC"><h2 class="stepH"><span>2</span><span style="all:unset" data-i18n="f_s2"></span></h2>
-    <div class="seg" role="group"><button type="button" data-in="up" aria-pressed="true" data-i18n="f_up"></button><button type="button" data-in="paste" aria-pressed="false" data-i18n="f_paste"></button></div>
-    <div id="inUp"><label class="drop" id="drop"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5l5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg><b data-i18n="f_drop"></b><span class="mu sm" data-i18n="f_drop2"></span><input type="file" id="fFile" accept=".xml,text/xml,application/xml" hidden></label></div>
+    <div class="seg" role="group"><button type="button" data-in="pick" aria-pressed="true" data-i18n="f_pick"></button><button type="button" data-in="up" aria-pressed="false" data-i18n="f_up"></button><button type="button" data-in="paste" aria-pressed="false" data-i18n="f_paste"></button></div>
+    <div id="inPick"><input type="search" id="pSearch" data-i18n-ph="f_search" style="margin-bottom:12px"><div id="pickList" class="pick"></div><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px"><span class="help" data-i18n="f_pick_help"></span><button type="button" class="btn gh" style="min-height:36px;font-size:14px" id="pClear" data-i18n="f_pick_clear"></button></div></div>
+    <div id="inUp" hidden><label class="drop" id="drop"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5l5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg><b data-i18n="f_drop"></b><span class="mu sm" data-i18n="f_drop2"></span><input type="file" id="fFile" accept=".xml,text/xml,application/xml" hidden></label></div>
     <div id="inPaste" hidden><textarea id="fXml" class="xml" spellcheck="false" aria-label="AndroidManifest.xml"></textarea><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px"><span class="help" data-i18n="f_paste_help"></span><button type="button" class="btn gh" style="min-height:36px;font-size:14px" id="fTpl" data-i18n="f_tpl"></button></div></div>
     <div class="found no" id="found" aria-live="polite"></div></div>
    <div class="card stepC"><h2 class="stepH"><span>3</span><span style="all:unset" data-i18n="f_s3"></span></h2>
@@ -557,7 +561,7 @@ en:{
  mock_t:'Calculator app',mock_need:'Needed',mock_not:'Not needed',
  f_title:'Check an app',f_quick:'In a hurry? Pick an example:',
  f_s1:'What’s the app?',f_name:'App name',f_name_ph:'e.g. Calculator Pro',f_cat:'Type of app',f_desc:'What does it do? One sentence is enough.',f_desc_ph:'e.g. Scan QR codes with the camera and open links.',f_desc_help:'PermiGuard compares each permission with this description.',
- f_s2:'Add its permissions',f_up:'Upload file',f_paste:'Paste text',f_drop:'Drop AndroidManifest.xml here',f_drop2:'or click to choose a file',f_paste_help:'Paste the full manifest, or just permission names, one per line.',f_tpl:'Insert a template',
+ f_s2:'Add its permissions',f_pick:'Choose from a list',f_search:'Search permissions, e.g. camera or SMS',f_pick_help:'Tap each permission the app asks for.',f_pick_clear:'Clear selection',f_nomatch:'No permission matches your search.',f_up:'Upload file',f_paste:'Paste text',f_drop:'Drop AndroidManifest.xml here',f_drop2:'or click to choose a file',f_paste_help:'Paste the full manifest, or just permission names, one per line.',f_tpl:'Insert a template',
  f_found:'{n} permissions found',f_found1:'1 permission found',f_none:'No permissions found yet',f_loaded:'Loaded {f}',
  f_s3:'How deep should we look?',m_quick:'Quick check',m_quick_d:'Built-in rules. Instant.',m_ai:'Smart check',m_ai_d:'Rules + Claude AI reads the description. About 15 seconds.',m_ai_na:'Not available in this view.',
  f_go:'Analyze',f_clear:'Clear',f_ai_wait:'Claude is reviewing {n} permissions…',f_ai_fail:'The AI was unavailable, so these are rules-only results.',
@@ -605,7 +609,7 @@ ar:{
  mock_t:'تطبيق آلة حاسبة',mock_need:'ضروري',mock_not:'غير ضروري',
  f_title:'فحص تطبيق',f_quick:'لاختصار الوقت، اختر مثالًا:',
  f_s1:'ما التطبيق؟',f_name:'اسم التطبيق',f_name_ph:'مثال: Calculator Pro',f_cat:'نوع التطبيق',f_desc:'ما وظيفة التطبيق؟ تكفي جملة واحدة.',f_desc_ph:'مثال: يقرأ رموز QR باستخدام الكاميرا ويفتح الروابط.',f_desc_help:'يقارن PermiGuard كل إذن بهذا الوصف.',
- f_s2:'أضف أذونات التطبيق',f_up:'رفع ملف',f_paste:'لصق نص',f_drop:'اسحب ملف AndroidManifest.xml وأفلته هنا',f_drop2:'أو انقر لاختيار ملف',f_paste_help:'الصق محتوى الملف كاملًا، أو أسماء الأذونات فقط، كل اسم في سطر.',f_tpl:'إدراج نموذج',
+ f_s2:'أضف أذونات التطبيق',f_pick:'اختيار من قائمة',f_search:'ابحث عن إذن، مثل الكاميرا أو الرسائل',f_pick_help:'اضغط على كل إذن يطلبه التطبيق.',f_pick_clear:'إلغاء التحديد',f_nomatch:'لا يوجد إذن يطابق البحث.',f_up:'رفع ملف',f_paste:'لصق نص',f_drop:'اسحب ملف AndroidManifest.xml وأفلته هنا',f_drop2:'أو انقر لاختيار ملف',f_paste_help:'الصق محتوى الملف كاملًا، أو أسماء الأذونات فقط، كل اسم في سطر.',f_tpl:'إدراج نموذج',
  f_found:'تم العثور على {n} أذونات',f_found1:'تم العثور على إذن واحد',f_none:'لم يُعثر على أذونات بعد',f_loaded:'تم تحميل {f}',
  f_s3:'اختر نوع الفحص',m_quick:'فحص سريع',m_quick_d:'قواعد مدمجة، ونتيجة فورية.',m_ai:'فحص ذكي',m_ai_d:'القواعد مع قراءة Claude للوصف، ويستغرق نحو 15 ثانية.',m_ai_na:'غير متاح في هذا العرض.',
  f_go:'تحليل',f_clear:'مسح',f_ai_wait:'يراجع Claude {n} أذونات…',f_ai_fail:'تعذّر الوصول إلى الذكاء الاصطناعي، لذا تُعرض نتائج القواعد فقط.',
@@ -701,7 +705,7 @@ function applyLang(){
  $('#mockLvl').textContent=t('r_risk',{l:lvT('Critical')});
  const cv=$('#fCat').value;$('#fCat').innerHTML=Object.keys(Engine.CATS).map(c=>`<option value="${esc(c)}">${esc(catT(c))}</option>`).join('');if(cv)$('#fCat').value=cv;
  if(!sample)$('#aiNote').textContent=t('m_ai_na');
- renderSamples();updateFound();renderLast();renderEval();if(current)renderResults();setModeIcon();
+ renderSamples();updateFound();renderLast();if(inMode==='pick')renderPick();renderEval();if(current)renderResults();setModeIcon();
 }
 $('#langBtn').addEventListener('click',()=>{lang=lang==='ar'?'en':'ar';try{localStorage.setItem('pg-lang',lang)}catch(e){}applyLang()});
 
@@ -731,9 +735,18 @@ function renderLast(){const r=current;if(!r){$('#lastbox').innerHTML='';return}
 
 /* ---------- form ---------- */
 const XML=$('#fXml');
-function setInput(m){$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.in===m));$('#inUp').hidden=m!=='up';$('#inPaste').hidden=m!=='paste'}
+let picked=new Set(),inMode='pick';
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+function syncPicked(){picked=new Set();try{Engine.parse(XML.value).perms.forEach(p=>{if(Engine.P[p.name])picked.add(p.name)})}catch(e){}}
+function renderPick(){const q=$('#pSearch').value.trim().toLowerCase();const groups={};
+ Object.entries(Engine.P).forEach(([n,v])=>{const lab=lang==='ar'&&KB_AR[n]?KB_AR[n][0]:cap(v.d);if(q&&!(n.toLowerCase().includes(q)||lab.toLowerCase().includes(q)||v.d.toLowerCase().includes(q)))return;(groups[v.g]=groups[v.g]||[]).push([n,lab])});
+ $('#pickList').innerHTML=Object.entries(groups).map(([g,a])=>`<div class="pg"><h4>${esc(grpT(g))}</h4><div class="pc">${a.map(([n,l])=>`<button type="button" class="pchip" data-p="${n}" aria-pressed="${picked.has(n)}"><span>${esc(l)}</span><small class="mono">${n}</small></button>`).join('')}</div></div>`).join('')||`<p class="mu">${t('f_nomatch')}</p>`}
+$('#pickList').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const n=b.dataset.p;picked.has(n)?picked.delete(n):picked.add(n);b.setAttribute('aria-pressed',picked.has(n));XML.value=[...picked].join('\n');fileName='';updateFound()});
+$('#pSearch').addEventListener('input',renderPick);
+$('#pClear').addEventListener('click',()=>{picked.clear();XML.value='';updateFound();renderPick()});
+function setInput(m){inMode=m;$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.in===m));$('#inUp').hidden=m!=='up';$('#inPaste').hidden=m!=='paste';$('#inPick').hidden=m!=='pick';if(m==='pick'){syncPicked();renderPick()}}
 $$('.seg button').forEach(b=>b.addEventListener('click',()=>setInput(b.dataset.in)));
-function loadSample(id){const tc=TESTS.find(x=>x.id===id);if(!tc)return;$('#fName').value=tc.name;$('#fCat').value=tc.category;$('#fDesc').value=tc.description;XML.value=manifestFor(tc);setInput('paste');$('#err').textContent='';updateFound()}
+function loadSample(id){const tc=TESTS.find(x=>x.id===id);if(!tc)return;$('#fName').value=tc.name;$('#fCat').value=tc.category;$('#fDesc').value=tc.description;XML.value=manifestFor(tc);setInput('pick');$('#err').textContent='';updateFound()}
 let fileName='';
 function updateFound(){const f=$('#found');const v=XML.value.trim();if(!v){f.className='found no';f.textContent=t('f_none');return}
  try{const p=Engine.parse(v);const n=p.perms.length;f.className='found '+(n?'ok':'no');f.textContent=(n?'✓ ':'')+(n===1?t('f_found1'):n?t('f_found',{n}):t('f_none'))+(fileName&&n?' · '+t('f_loaded',{f:fileName}):'')}
@@ -752,7 +765,7 @@ $('#fTpl').addEventListener('click',()=>{XML.value=`<?xml version="1.0" encoding
     <uses-permission android:name="android.permission.CAMERA" />
     <application android:label="My App" />
 </manifest>`;fileName='';updateFound()});
-$('#clr').addEventListener('click',()=>{$('#form').reset();XML.value='';fileName='';$('#err').textContent='';$('#st').textContent='';updateFound()});
+$('#clr').addEventListener('click',()=>{$('#form').reset();XML.value='';fileName='';picked.clear();if(inMode==='pick')renderPick();$('#err').textContent='';$('#st').textContent='';updateFound()});
 $('#form').addEventListener('submit',e=>{e.preventDefault();run()});
 function errT(m){m=String(m||'');if(m.startsWith('Paste'))return t('e_empty');if(m.startsWith('Invalid XML'))return t('e_xml');if(m.startsWith('The root'))return t('e_root');if(m.startsWith('Unrecognised'))return t('e_entry');return m}
 const mode=()=>document.querySelector('input[name=mode]:checked').value;
