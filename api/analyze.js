@@ -31,7 +31,7 @@ Rules: a sensitive permission can still be expected. Do not mark a permission un
 ${ar ? 'Write every "reason", the "summary", and each recommendation\'s "action" and "why" in formal Modern Standard Arabic (not dialect). Keep permission names in English.\n' : ''}Return ONLY a JSON object, no markdown:
 {"permissions":[{"name":"PERMISSION_NAME","relevance":"expected|contextual|unrelated","reason":"one sentence tied to this app"}],"summary":"2-3 sentence overall security and privacy assessment","recommendations":[{"permission":"PERMISSION_NAME","action":"short imperative","why":"one sentence"}]}`;
 
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
