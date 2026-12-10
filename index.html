@@ -1026,6 +1026,10 @@ const runCase=(tc,ai)=>Engine.analyze({name:tc.name,category:tc.category,descrip
 let evBusy=false;
 $('#evGo').addEventListener('click',async()=>{if(evBusy)return;evBusy=true;$('#evGo').disabled=true;
  TESTS.forEach(tc=>evalRes.rules[tc.id]=runCase(tc));renderEval();
+ /* window.claude.use('sample') resolves asynchronously on page load; if this
+    click lands before it settles, wait a bit rather than wrongly reporting
+    "AI not available here". */
+ for(let w=0;w<12&&!sample;w++)await new Promise(r=>setTimeout(r,250));
  if(!sample){$('#evS').textContent=t('ev_noai_here');evBusy=false;$('#evGo').disabled=false;return}
  let stop=false;
  for(let i=0;i<TESTS.length&&!stop;i++){const tc=TESTS[i];$('#evS').textContent=t('ev_wait',{a:tc.name,i:i+1});
