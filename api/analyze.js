@@ -1,11 +1,11 @@
-// Vercel serverless function: sends the app's permissions to Claude and returns its JSON answer.
+// Vercel serverless function: sends the app's permissions to Gemini and returns its JSON answer.
 // The prompt is built here, on the server, so the endpoint can't be used as a general chatbot.
 const CATS = ['Social Media','Communication','Camera & Photo','Gaming','Navigation','Shopping','Weather','Utility','Health & Fitness','Music & Audio','Finance & Banking','Productivity','Education','Personalization','Other'];
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, n);
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  const key = process.env.ANTHROPIC_API_KEY;
+  const key = process.env.GEMINI_API_KEY;
   if (!key) return res.status(503).json({ error: 'AI is not configured on this server' });
 
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
@@ -31,15 +31,26 @@ Rules: a sensitive permission can still be expected. Do not mark a permission un
 ${ar ? 'Write every "reason", the "summary", and each recommendation\'s "action" and "why" in formal Modern Standard Arabic (not dialect). Keep permission names in English.\n' : ''}Return ONLY a JSON object, no markdown:
 {"permissions":[{"name":"PERMISSION_NAME","relevance":"expected|contextual|unrelated","reason":"one sentence tied to this app"}],"summary":"2-3 sentence overall security and privacy assessment","recommendations":[{"permission":"PERMISSION_NAME","action":"short imperative","why":"one sentence"}]}`;
 
+  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
   try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
-      headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5', max_tokens: 2500, messages: [{ role: 'user', content: prompt }] })
+      headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { maxOutputTokens: 2500, temperature: 0.2 }
+      })
     });
     const d = await r.json();
     if (!r.ok) return res.status(r.status === 429 ? 429 : 502).json({ error: (d.error && d.error.message) || 'AI request failed' });
-    return res.status(200).json({ text: (d.content || []).filter(c => c.type === 'text').map(c => c.text).join('') });
+    const cand = (d.candidates || [])[0];
+    const text = ((cand && cand.content && cand.content.parts) || []).map(p => p.text || '').join('');
+    if (!text) {
+      // Gemini sometimes returns no text when its own safety filters trip, or on MAX_TOKENS.
+      const reason = cand && (cand.finishReason || 'no_text');
+      return res.status(502).json({ error: 'AI returned no text (' + reason + ')' });
+    }
+    return res.status(200).json({ text });
   } catch (e) {
     return res.status(502).json({ error: 'Could not reach the AI service' });
   }
